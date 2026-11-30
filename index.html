@@ -6,457 +6,523 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Кадри">
+<meta name="apple-mobile-web-app-title" content="Day 1">
 <meta name="theme-color" content="#0f0f12">
-<title>Words</title>
+<title>Day 1</title>
 <link rel="apple-touch-icon" id="touchIcon" href="">
 <link rel="icon" type="image/png" id="favIcon" href="">
 <style>
   :root {
     --bg: #0f0f12; --panel: #1c1c22; --panel2: #26262e; --line: #2c2c35;
-    --text: #f2f2f5; --muted: #9a9aa6; --accent: #ffc83d; --danger: #ff5a5a; --ok: #5fd38d;
+    --text: #f2f2f5; --muted: #9a9aa6; --accent: #ffc83d; --danger: #ff6b7a; --ok: #5fd38d;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { overflow: hidden; touch-action: manipulation; }
-  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; padding: 0; }
   .hidden { display: none !important; }
   .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 
-  /* ---------- Главный экран ---------- */
+  /* ---------- Каркас ---------- */
   .app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
-  .top { display: flex; align-items: center; gap: 8px; padding: 6px 12px; }
-  .tabs { flex: 1; display: flex; background: var(--panel); border-radius: 12px; padding: 3px; }
-  .tabs button { flex: 1; height: 36px; border-radius: 9px; color: var(--muted); font-size: 15px; font-weight: 600; }
-  .tabs button.active { background: var(--panel2); color: var(--text); }
-  .tabs .n { font-weight: 400; opacity: .7; margin-left: 5px; }
-  .top-btn { width: 40px; height: 40px; border-radius: 10px; background: var(--panel); font-size: 24px; line-height: 1; color: var(--text); }
-  .sync-ind { width: 40px; height: 40px; border-radius: 10px; background: var(--panel); font-size: 17px; color: var(--muted); }
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 16px 6px;
+    padding-left: calc(16px + env(safe-area-inset-left)); padding-right: calc(16px + env(safe-area-inset-right)); }
+  .ttl { flex: 1; min-width: 0; }
+  .ttl h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -.3px; }
+  .ttl .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .ttl.clickable { cursor: pointer; }
+  .pill { height: 34px; padding: 0 14px; border-radius: 999px; background: var(--panel); color: var(--accent); font-size: 14px; font-weight: 600; }
+  .sync-ind { width: 40px; height: 40px; border-radius: 12px; background: var(--panel); font-size: 17px; color: var(--muted); flex-shrink: 0; }
   .sync-ind span { display: inline-block; }
   .sync-ind.ok { color: var(--ok); }
   .sync-ind.err { color: var(--danger); }
   .sync-ind.busy span { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  .stage { flex: 1; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
-  .stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; pointer-events: none; }
-  .hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 14px; pointer-events: none; }
-  .reveal { position: absolute; left: 8px; right: 8px; bottom: 8px; max-height: 62%; overflow: auto;
-    background: rgba(28,28,34,.95); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px;
-    transform: translateY(calc(100% + 24px)); transition: transform .22s ease; }
-  .reveal.open { transform: none; }
-  .reveal .words { font-size: 19px; font-weight: 600; color: var(--accent); white-space: pre-wrap; }
-  .reveal .sentence { margin-top: 10px; white-space: pre-wrap; }
-  .reveal .actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
-  .move-btn { background: var(--accent); color: #111; font-weight: 700; border-radius: 10px; padding: 8px 12px; font-size: 15px; }
-  .edit-link { color: var(--muted); font-size: 14px; text-decoration: underline; padding: 4px 0; }
-  .empty { text-align: center; padding: 24px; color: var(--muted); }
-  .empty h2 { color: var(--text); margin: 0 0 8px; font-size: 22px; }
+  main { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 4px 16px 24px; padding-left: calc(16px + env(safe-area-inset-left)); padding-right: calc(16px + env(safe-area-inset-right)); }
+  .view { max-width: 560px; margin: 0 auto; }
+  main, .sheet-body { scrollbar-width: none; }
+  main::-webkit-scrollbar, .sheet-body::-webkit-scrollbar { display: none; }
 
-  /* ---------- Полный экран ---------- */
-  .float-btn { display: none; position: absolute; z-index: 3; width: 52px; height: 52px; border-radius: 50%;
-    background: rgba(0,0,0,.5); color: #fff; font-size: 24px; border: 1px solid rgba(255,255,255,.25); }
-  .fs-exit { top: 12px; right: calc(12px + env(safe-area-inset-right)); }
-  /* Жесты на кадре обрабатываем сами (тапы по зонам, свайпы), браузеру их не отдаём */
-  #stage { touch-action: none; }
-  #reveal { touch-action: pan-y; }
-  /* Анимации смены карточки */
-  @keyframes cardUp { to { opacity: 0; transform: translateY(-35%) scale(.96); } }
-  #frame.leave-up { animation: cardUp .22s ease-in forwards; }
-  .app.full { padding: 0; background: #000; }
-  .app.full .top, .app.full .bar, .app.full .hint { display: none !important; }
-  /* Просмотр карточки из «☰»: без панелей, чёрный фон, картинка не повёрнута */
-  .app.seq { background: #000; }
-  .app.seq .top, .app.seq .bar, .app.seq .hint { display: none !important; }
-  .app.seq .stage { background: #000; }
-  .app.full .stage { background: #000; }
-  .app.full .float-btn { display: block; }
-  .app.full:not(.fs) .fs-exit { display: none; }
-  .app.full .reveal { left: calc(8px + env(safe-area-inset-left)); right: calc(76px + env(safe-area-inset-right)); }
-  /* Телефон держат вертикально, а кадр 16:9 — поворачиваем картинку на 90°, чтобы она заняла весь экран */
-  .app.rot .stage { position: fixed; top: 0; left: 0; width: var(--H); height: var(--W);
-    transform-origin: top left; transform: translateX(var(--W)) rotate(90deg); }
-  .app.rot .fs-exit { right: calc(12px + env(safe-area-inset-bottom)); }
-  .app.rot .reveal { left: calc(8px + env(safe-area-inset-top)); right: calc(76px + env(safe-area-inset-bottom)); }
+  .tabbar { display: flex; border-top: 1px solid var(--line); background: rgba(15,15,18,.92);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; height: 54px; justify-content: center;
+    color: var(--muted); font-size: 12px; font-weight: 600; border-radius: 14px; }
+  .tabbar button .ic { font-size: 22px; line-height: 1; filter: grayscale(1); opacity: .6; transition: transform .2s, filter .2s, opacity .2s; }
+  .tabbar button.active { color: var(--accent); }
+  .tabbar button.active .ic { filter: none; opacity: 1; transform: translateY(-1px) scale(1.08); }
 
-  .bar { display: flex; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
-  .btn-main { flex: 1; height: 52px; border-radius: 14px; background: var(--accent); color: #111; font-weight: 700; font-size: 17px; }
-  .btn-main:disabled { opacity: .4; }
-  .btn-icon { position: relative; width: 56px; height: 52px; border-radius: 14px; background: var(--panel); font-size: 24px; }
-  .dot { position: absolute; top: 8px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
+  h2.sec { display: flex; align-items: baseline; gap: 8px; margin: 22px 2px 10px; font-size: 18px; font-weight: 700; }
+  h2.sec .n { color: var(--muted); font-weight: 500; font-size: 15px; }
 
-  /* ---------- Листы (добавление, словарь) ---------- */
-  .sheet { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: none; flex-direction: column; padding-top: env(safe-area-inset-top); }
-  .sheet.open { display: flex; }
-  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-  .sheet-head h3 { margin: 0; font-size: 17px; }
-  .sheet-head button { padding: 8px 6px; color: var(--accent); min-width: 80px; }
-  .sheet-head button.left { text-align: left; color: var(--muted); }
-  .sheet-head button.right { text-align: right; font-weight: 700; }
-  .sheet-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+  /* ---------- Неделя ---------- */
+  .week { display: flex; align-items: stretch; gap: 4px; margin-top: 4px; }
+  .week .arrow { width: 26px; color: var(--muted); font-size: 20px; flex-shrink: 0; }
+  .week .days { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 8px; border-radius: 14px; background: var(--panel); transition: background .2s, transform .15s; }
+  .day:active { transform: scale(.94); }
+  .day .wd { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .day .dn { font-size: 17px; font-weight: 700; }
+  .day .bar { width: 22px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .day .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width .35s; }
+  .day.today .dn { color: var(--accent); }
+  .day.sel { background: var(--accent); }
+  .day.sel .wd, .day.sel .dn { color: #111; }
+  .day.sel .bar { background: rgba(0,0,0,.2); }
+  .day.sel .bar i { background: #111; }
+  .day.future .dn { opacity: .55; }
 
-  label.field { display: block; margin: 16px 0 6px; color: var(--muted); font-size: 14px; }
-  textarea, input.text, select.text { width: 100%; font: inherit; font-size: 16px; /* 16px — чтобы iPhone не зумил */
-    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-  textarea { resize: vertical; }
-  .box input.text { background: var(--bg); }
-  textarea:focus, input.text:focus { outline: none; border-color: var(--accent); }
-  .pick { display: flex; align-items: center; justify-content: center; min-height: 160px; border: 2px dashed var(--line);
-    border-radius: 14px; background: var(--panel); color: var(--muted); overflow: hidden; cursor: pointer; text-align: center; padding: 8px; }
-  .pick img { max-width: 100%; max-height: 40vh; display: block; border-radius: 8px; }
-  .pick small { display: block; margin-top: 6px; font-size: 13px; opacity: .8; }
-  .seg { display: flex; gap: 8px; }
-  .seg button { flex: 1; height: 44px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-weight: 600; }
-  .seg button.active { border-color: var(--accent); color: var(--accent); }
-  .btn-wide { display: block; width: 100%; height: 50px; border-radius: 14px; background: var(--panel2); margin-top: 10px; font-weight: 600; text-align: center; line-height: 50px; cursor: pointer; }
+  /* ---------- Прогресс дня ---------- */
+  .hero { display: flex; align-items: center; gap: 18px; margin-top: 14px; padding: 16px 18px; border-radius: 22px; background: var(--panel); position: relative; overflow: hidden; }
+  .hero .big { position: relative; width: 96px; height: 96px; flex-shrink: 0; }
+  .hero svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .hero .trk { fill: none; stroke: var(--panel2); stroke-width: 9; }
+  .hero .arc { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.3,1.4,.5,1); }
+  .hero .pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; }
+  .hero .info { flex: 1; min-width: 0; }
+  .hero .mood { font-size: 34px; line-height: 1; }
+  .hero .cnt { margin-top: 6px; font-size: 20px; font-weight: 700; }
+  .hero .cnt span { color: var(--muted); font-weight: 500; }
+  .hero.full { background: linear-gradient(135deg, rgba(255,200,61,.22), rgba(255,158,181,.16)); }
+  .hero.full .mood { animation: wobble 1.2s ease-in-out infinite; }
+  @keyframes wobble { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-10deg) scale(1.08); } 75% { transform: rotate(10deg) scale(1.08); } }
+
+  /* ---------- Плитки привычек ---------- */
+  .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; border-radius: 22px;
+    background: var(--panel); background: color-mix(in srgb, var(--c) 10%, var(--panel));
+    border: 1.5px solid transparent; transition: background .3s, border-color .3s, opacity .3s, transform .15s;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .tile:active { transform: scale(.95); }
+  .tile .ring { position: relative; width: 68px; height: 68px; }
+  .tile svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .tile .trk { fill: none; stroke: rgba(255,255,255,.07); stroke-width: 5; }
+  .tile .arc { fill: none; stroke: var(--c); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .5s cubic-bezier(.3,1.5,.5,1); }
+  .tile .fill { fill: var(--c); opacity: 0; transition: opacity .3s; }
+  .tile .emo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; line-height: 1; }
+  .tile .nm { font-weight: 650; font-size: 15px; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+  .tile .meta { display: flex; gap: 8px; font-size: 13px; color: var(--muted); min-height: 18px; }
+  .tile.done { background: color-mix(in srgb, var(--c) 24%, var(--panel)); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+  .tile.done .fill { opacity: .22; }
+  /* Чёрная (минималистичная) привычка: прогресс рисуем светлым, чтобы был виден */
+  .tile.mono { border-color: #2a2a31; }
+  .tile.mono .arc { stroke: var(--text); }
+  .tile.done .meta { color: var(--text); }
+  .tile.rest { opacity: .5; }
+  .tile.locked { opacity: .35; pointer-events: none; }
+  .tile.pop .emo { animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.35) rotate(-8deg); } 100% { transform: scale(1); } }
+  .tile.shake { animation: shake .35s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .tile.add { border: 2px dashed var(--line); background: transparent; color: var(--muted); justify-content: center; min-height: 140px; font-size: 32px; }
+  .tile .mark { display: none; }
+
+  /* «Сьогодні»: привычки — длинные строки по одной в ряд, справа кружок-галочка */
+  .hgrid.rows { grid-template-columns: 1fr; gap: 8px; }
+  .hgrid.rows .tile { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 14px; row-gap: 1px;
+    align-items: center; padding: 10px 14px 10px 10px; border-radius: 20px; text-align: left; }
+  .hgrid.rows .tile:active { transform: scale(.98); }
+  .hgrid.rows .tile .ring { width: 54px; height: 54px; grid-row: 1 / span 2; }
+  .hgrid.rows .tile .emo { font-size: 25px; }
+  .hgrid.rows .tile .nm { grid-column: 2; grid-row: 1; align-self: end; text-align: left; padding: 0; font-size: 16px; }
+  .hgrid.rows .tile .meta { grid-column: 2; grid-row: 2; align-self: start; min-height: 17px; }
+  .hgrid.rows .tile .mark { display: flex; grid-column: 3; grid-row: 1 / span 2; }
+  .tile .mark i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center;
+    font-style: normal; font-size: 16px; font-weight: 900; color: transparent; transition: background .25s, border-color .25s, color .25s; }
+  .tile.done .mark i { background: var(--c); border-color: var(--c); color: #111; animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
+  .hgrid.rows .tile.add { display: flex; min-height: 64px; font-size: 28px; }
+
+  /* ---------- Задачи ---------- */
+  .tasks { display: flex; flex-direction: column; gap: 8px; }
+  .task { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 16px; background: var(--panel); min-height: 54px;
+    animation: slideIn .25s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(6px); } }
+  .chk { width: 34px; height: 34px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .chk i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center;
+    font-style: normal; font-size: 15px; font-weight: 900; color: transparent; transition: background .2s, border-color .2s, color .2s; }
+  .task.done .chk i { background: var(--accent); border-color: var(--accent); color: #111; animation: pop .4s cubic-bezier(.3,1.8,.5,1); }
+  .task, .tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .task .body { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
+  .task .t { align-self: flex-start; max-width: 100%; word-break: break-word;
+    background: linear-gradient(var(--muted), var(--muted)) no-repeat 0 55% / 0% 2px; transition: background-size .3s ease, color .3s; }
+  .task.done .t { color: var(--muted); background-size: 100% 2px; }
+  .task .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 1px 7px; }
+  .tag.late { color: #ffb38a; }
+  .addrow { display: flex; gap: 8px; margin-top: 8px; }
+  .addrow input { flex: 1; }
+  .addrow button { width: 52px; border-radius: 14px; background: var(--accent); color: #111; font-size: 26px; font-weight: 700; flex-shrink: 0; }
+  .empty-line { color: var(--muted); text-align: center; padding: 14px 0 4px; font-size: 26px; letter-spacing: 6px; }
+
+  /* ---------- История дня: что и когда выполнено ---------- */
+  .log { background: var(--panel); border-radius: 18px; padding: 4px 0; }
+  .log .e { display: flex; align-items: center; gap: 12px; padding: 9px 14px; }
+  .log .e.new { animation: slideIn .3s ease; }
+  .log .e + .e { border-top: 1px solid var(--line); }
+  .log .tm { flex-shrink: 0; min-width: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .log .tm small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+  .log .em { width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 17px;
+    background: var(--panel2); background: color-mix(in srgb, var(--c) 26%, var(--panel)); }
+  .log .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log .x { flex-shrink: 0; color: var(--muted); font-size: 13px; }
+
+  /* ---------- Список привычек ---------- */
+  .hrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 18px; background: var(--panel); margin-bottom: 8px; text-align: left; }
+  .badge { width: 46px; height: 46px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0;
+    background: var(--panel2); background: color-mix(in srgb, var(--c) 26%, var(--panel)); }
+  .hrow .txt { flex: 1; min-width: 0; }
+  .hrow .txt b { display: block; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrow .txt small { color: var(--muted); font-size: 13px; }
+  .hrow .go { color: var(--muted); font-size: 20px; }
+
+  /* ---------- Кнопки, поля ---------- */
+  input.text, select.text { width: 100%; font: inherit; font-size: 16px; /* 16px — чтобы iPhone не зумил */
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 50px; }
+  input.text:focus { outline: none; border-color: var(--accent); }
+  input[type=date].text, input[type=time].text { -webkit-appearance: none; appearance: none; color-scheme: dark; }
+  .btn-wide { display: block; width: 100%; height: 52px; border-radius: 16px; background: var(--panel2); margin-top: 10px; font-weight: 650; text-align: center; line-height: 52px; cursor: pointer; }
   .btn-wide.accent { background: var(--accent); color: #111; }
   .btn-wide.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); margin-top: 28px; }
   .btn-wide.quiet { background: transparent; color: var(--muted); height: 40px; line-height: 40px; font-weight: 400; font-size: 14px; }
-
-  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .btn-wide:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  .box { background: var(--panel); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
   .box p { margin: 0 0 4px; }
   .box .small { color: var(--muted); font-size: 14px; }
   .box .warn { color: var(--danger); }
+  .box input.text { background: var(--bg); }
+  label.field { display: block; margin: 18px 0 8px; color: var(--muted); font-size: 14px; }
   .box label.field { margin-top: 10px; }
-  .row { display: flex; gap: 8px; }
-  .row > * { flex: 1; }
+  .dev-toggle { display: block; margin: 26px auto 10px; color: var(--muted); font-size: 14px; padding: 8px 0; }
+  .ver { text-align: center; color: #55555f; font-size: 12px; margin-top: 8px; }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
-  .item { position: relative; background: var(--panel); border-radius: 12px; overflow: hidden; text-align: left; padding: 0; border: 3px solid transparent; }
-  .item img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #000; }
-  .item div { padding: 8px 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .item .check { display: none; position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%;
-    border: 2px solid #fff; background: rgba(0,0,0,.45); color: #111; font-weight: 800; font-size: 17px; line-height: 24px; text-align: center; padding: 0; }
-  .grid.selecting .item .check { display: block; }
-  .item.selected { border-color: var(--danger); }
-  .item.selected img { opacity: .6; }
-  .item.selected .check { background: var(--danger); border-color: var(--danger); color: #fff; }
-  .badge { display: inline-block; background: var(--accent); color: #111; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 1px 6px; margin-right: 6px; vertical-align: 1px; }
-  .selbar { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
-  .selbar button { flex: 1; height: 50px; border-radius: 14px; font-weight: 700; }
-  .sel-all { background: var(--panel2); }
-  .sel-del { background: var(--danger); color: #fff; }
-  .sel-cat { background: var(--accent); color: #111; }
-  .sel-cat:disabled { opacity: .4; }
-  .sel-del:disabled { opacity: .4; }
-  h4 { margin: 24px 0 0; color: var(--muted); font-weight: 500; font-size: 14px; }
-
-  /* ---------- Категории ---------- */
-  .cat-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .cat-row:last-child { border-bottom: 0; }
-  .cat-row label { flex: 1; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 32px; }
-  .cat-row input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
-  .cat-row .cnt { color: var(--muted); font-size: 14px; margin-left: auto; }
-  .cat-row .del { color: var(--muted); font-size: 22px; width: 36px; height: 36px; flex-shrink: 0; }
-  .add-cat { display: flex; gap: 8px; margin-top: 10px; }
-  .add-cat input { flex: 1; }
-  .add-cat button { width: 50px; border-radius: 12px; background: var(--accent); color: #111; font-size: 24px; font-weight: 700; }
-  .dev-toggle { display: block; margin: 0 0 12px; color: var(--muted); font-size: 14px; padding: 8px 0; }
+  .seg { display: flex; gap: 6px; background: var(--panel); padding: 4px; border-radius: 14px; }
+  .seg button { flex: 1; height: 42px; border-radius: 11px; color: var(--muted); font-weight: 600; font-size: 14px; }
+  .seg button.active { background: var(--panel2); color: var(--text); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chips button { padding: 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+  .chips button { min-width: 44px; height: 42px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 1.5px solid var(--line); color: var(--muted); font-size: 15px; font-weight: 600; }
   .chips button.active { border-color: var(--accent); color: var(--accent); }
-  .sheet-body.kb-pad { padding-bottom: 60vh; }   /* место, чтобы поле можно было поднять над клавиатурой */
-  .chips input.cat-input { width: 170px; flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; border-color: var(--accent); }
-  .item div.cat { color: var(--muted); font-size: 12px; padding: 0 10px 8px; margin-top: -4px; }
-  .grid-head { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-  .grid-head h4 { margin: 0; flex: 1; }
-  .grid-head select { width: auto; max-width: 55%; padding: 8px 10px; }
-  .modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; }
-  .modal.open { display: flex; }
-  .modal .panel { background: var(--panel); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0;
-    padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 80vh; overflow: auto; }
-  .modal .panel h3 { margin: 0 0 6px; font-size: 17px; }
-  .modal .panel .btn-wide { background: var(--panel2); }
-  .modal .panel .btn-wide.quiet { background: transparent; }
+  .emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+  .emojis button { height: 44px; border-radius: 12px; font-size: 24px; background: var(--panel); }
+  .emojis button.active { background: var(--panel2); box-shadow: inset 0 0 0 2px var(--accent); }
+  .colors { display: flex; flex-wrap: wrap; gap: 10px; }
+  .colors button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); transition: transform .15s; }
+  .colors button.active { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c); transform: scale(1.05); }
+  .colors button.blk { border: 2px solid #4a4a56; }
+  .colors button.blk.active { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button { width: 48px; height: 48px; border-radius: 14px; background: var(--panel); font-size: 24px; font-weight: 700; }
+  .stepper b { min-width: 48px; text-align: center; font-size: 22px; }
+  .stepper span { color: var(--muted); }
+  .preview { display: flex; justify-content: center; margin: 6px 0 4px; }
+  .preview .tile { width: 160px; pointer-events: none; }
+  .emo-in { width: 70px !important; text-align: center; font-size: 22px !important; }
 
-  /* ---------- Просмотр карточек по порядку (из «☰») ---------- */
-  .sheet.viewer { z-index: 15; }
-  #editor { z-index: 16; }
-  .viewer .stage { background: #000; }
-  .v-cats { padding: 10px 12px 2px; }
-  .v-nav { display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
-  .v-nav .btn-icon:disabled { opacity: .3; }
-  .v-hint { flex: 1; text-align: center; color: var(--muted); font-size: 13px; }
-  .item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .item img { pointer-events: none; }
+  /* ---------- Листы ---------- */
+  .sheet { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top);
+    transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.9,.3,1); visibility: hidden; }
+  .sheet.open { transform: none; visibility: visible; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .sheet-head h3 { margin: 0; font-size: 17px; }
+  .sheet-head button { padding: 8px 6px; color: var(--accent); min-width: 90px; }
+  .sheet-head button.left { text-align: left; color: var(--muted); }
+  .sheet-head button.right { text-align: right; font-weight: 700; }
+  .sheet-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px 16px calc(28px + env(safe-area-inset-bottom)); }
+  .sheet-body > div { max-width: 560px; margin: 0 auto; }
 
-  .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: #333; color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 50; font-size: 15px;
-    max-width: 90vw; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
+  /* ---------- Статистика ---------- */
+  .tiles3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .stat { background: var(--panel); border-radius: 18px; padding: 12px; }
+  .stat .v { font-size: 24px; font-weight: 800; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .chart { background: var(--panel); border-radius: 18px; padding: 14px 12px 10px; margin-top: 8px; position: relative; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; border-bottom: 1px solid var(--line); }
+  .bars .b { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+  .bars .b i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; transition: height .5s cubic-bezier(.3,1.3,.5,1); }
+  .bars .b.none i { background: var(--line); }
+  .bars .b.on i { box-shadow: 0 0 0 2px var(--text); }
+  .blabels { display: flex; gap: 4px; margin-top: 5px; }
+  .blabels span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); }
+  .blabels span.today { color: var(--text); font-weight: 700; }
+  .tip { position: absolute; z-index: 5; background: #000; color: #fff; font-size: 13px; padding: 5px 9px; border-radius: 8px; pointer-events: none;
+    white-space: nowrap; transform: translate(-50%, -100%); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  .hcard { background: var(--panel); border-radius: 20px; padding: 14px; margin-top: 10px; position: relative; }
+  .hcard .hd { display: flex; align-items: center; gap: 12px; }
+  .hcard .hd .badge { width: 40px; height: 40px; font-size: 21px; border-radius: 13px; }
+  .hcard .hd b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+  .nums div { background: var(--panel2); border-radius: 12px; padding: 7px 4px; text-align: center; }
+  .nums b { display: block; font-size: 17px; }
+  .nums small { color: var(--muted); font-size: 11px; }
+  .heat { display: grid; gap: 3px; }
+  .heat i { aspect-ratio: 1; border-radius: 3px; background: var(--panel2); display: block; }
+  .heat i.off { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+  .heat i.today { box-shadow: 0 0 0 1.5px var(--text); }
+  .heat .ml { font-size: 10px; color: var(--muted); white-space: nowrap; line-height: 12px; }
+  .heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .heat-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .heat-legend .sum { margin-right: auto; color: var(--text); }
+  .heat.year { gap: 2px; }
+  .heat.year i { border-radius: 2px; }
+  .heat.year i.future { box-shadow: none; }
+  .heat.year .ml { align-self: center; line-height: 1; }
+  .range-ctl { display: flex; align-items: center; gap: 10px; }
+  .range-ctl .seg { flex: 1; }
+  .ynav { display: flex; align-items: center; gap: 4px; }
+  .ynav b { min-width: 44px; text-align: center; }
+  .ynav button { width: 36px; height: 42px; border-radius: 11px; background: var(--panel); font-size: 20px; color: var(--text); }
+  .ynav button:disabled { opacity: .3; }
+
+  /* ---------- Тост, конфетти ---------- */
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
+    background: #333; color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 50; font-size: 15px;
+    max-width: 90vw; text-align: center; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .spark { position: fixed; z-index: 60; width: 8px; height: 8px; border-radius: 50%; pointer-events: none;
+    animation: fly .75s cubic-bezier(.2,.8,.4,1) forwards; }
+  .spark.sq { border-radius: 2px; width: 7px; height: 11px; }
+  @keyframes fly { 0% { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)) scale(.3); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .spark { display: none; }
+  }
 </style>
 </head>
 <body>
 
-<!-- ================= Главный экран ================= -->
 <div class="app">
-  <div class="top">
-    <div class="tabs">
-      <button id="tabMain">Рандомайзер<span class="n" id="cntMain"></span></button>
-      <button id="tabNew">Нові<span class="n" id="cntNew"></span></button>
-    </div>
-    <button class="top-btn hidden" id="moreBtn" aria-label="Редагувати картку">⋯</button>
+  <header class="top">
+    <div class="ttl" id="ttl"><h1 id="title">Сьогодні</h1><div class="sub" id="subtitle"></div></div>
+    <button class="pill hidden" id="backToday">Сьогодні</button>
     <button class="sync-ind hidden" id="syncInd" aria-label="Синхронізація"><span>✓</span></button>
-  </div>
+  </header>
 
-  <div class="stage" id="stage">
-    <img id="frame" alt="">
-    <div class="hint" id="hint" style="display:none"></div>
-
-    <div class="empty hidden" id="empty">
-      <h2 id="emptyTitle"></h2>
-      <p id="emptyText"></p>
-    </div>
-
-    <div class="reveal" id="reveal">
-      <div class="words" id="rWords"></div>
-      <div class="sentence" id="rSentence"></div>
-      <div class="actions hidden" id="revealActions">
-        <button class="move-btn" id="moveBtn">✓ У рандомайзер</button>
+  <main id="main">
+    <!-- ===== Сьогодні ===== -->
+    <section class="view" id="vToday">
+      <div class="week" id="weekWrap">
+        <button class="arrow" id="weekPrev" aria-label="Попередній тиждень">‹</button>
+        <div class="days" id="week"></div>
+        <button class="arrow" id="weekNext" aria-label="Наступний тиждень">›</button>
       </div>
-    </div>
 
-    <button class="float-btn fs-exit" id="fsExit" aria-label="Вийти з повного екрана">✕</button>
-  </div>
+      <div class="hero" id="hero">
+        <div class="big">
+          <svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="42"/><circle class="arc" id="heroArc" cx="50" cy="50" r="42"/></svg>
+          <div class="pct" id="heroPct">0%</div>
+        </div>
+        <div class="info">
+          <div class="mood" id="heroMood">🌱</div>
+          <div class="cnt" id="heroCnt"></div>
+        </div>
+      </div>
 
-  <div class="bar">
-    <button class="btn-icon" id="openLibrary" aria-label="Словник">☰<span class="dot hidden" id="backupDot"></span></button>
-    <button class="btn-main" id="next">Далі →</button>
-    <button class="btn-icon" id="fsBtn" aria-label="На весь екран">⛶</button>
-    <button class="btn-icon" id="openAdd" aria-label="Додати">＋</button>
-  </div>
+      <h2 class="sec">Задачі <span class="n" id="tCount"></span></h2>
+      <div class="tasks" id="tlist"></div>
+      <div class="addrow" id="addRow">
+        <input class="text" id="newTask" placeholder="Нова задача" maxlength="200" autocomplete="off" enterkeyhint="done">
+        <button id="addTask" aria-label="Додати задачу">＋</button>
+      </div>
+
+      <h2 class="sec">Звички <span class="n" id="hCount"></span></h2>
+      <div class="hgrid rows" id="hgrid"></div>
+
+      <div id="logBox" class="hidden">
+        <h2 class="sec">Історія <span class="n" id="logCount"></span></h2>
+        <div class="log" id="log"></div>
+      </div>
+    </section>
+
+    <!-- ===== Звички ===== -->
+    <section class="view hidden" id="vHabits">
+      <div class="hgrid" id="hlist"></div>
+      <button class="btn-wide accent" id="newHabit">＋ Нова звичка</button>
+
+      <button class="dev-toggle" id="devToggle">⚙ Налаштування розробника ▸</button>
+      <div id="devBox" class="hidden">
+        <div class="box">
+          <p><b>Синхронізація</b></p>
+          <p class="small" id="syncInfo"></p>
+          <label class="field" for="syncRepo">Закритий репозиторій (логін/назва)</label>
+          <input class="text" id="syncRepo" placeholder="vokank1-ui/denok-data" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <label class="field" for="syncToken">Ключ доступу (token)</label>
+          <input class="text" id="syncToken" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+          <div class="row">
+            <button class="btn-wide accent" id="syncSave">Зберегти</button>
+            <button class="btn-wide" id="syncNow">Синхронізувати</button>
+          </div>
+          <button class="btn-wide quiet hidden" id="syncOff">Вимкнути синхронізацію на цьому пристрої</button>
+        </div>
+        <div class="box">
+          <p><b>Бекап</b></p>
+          <p class="small" id="lastBackup"></p>
+          <div class="row">
+            <button class="btn-wide accent" id="exportBtn">Експорт</button>
+            <label class="btn-wide" for="importInput">Імпорт</label>
+          </div>
+          <input type="file" id="importInput" class="vh" accept=".json,application/json">
+        </div>
+        <div class="ver" id="ver"></div>
+      </div>
+    </section>
+
+    <!-- ===== Статистика ===== -->
+    <section class="view hidden" id="vStats"></section>
+  </main>
+
+  <nav class="tabbar">
+    <button id="tabToday" class="active"><span class="ic">☀️</span>Сьогодні</button>
+    <button id="tabHabits"><span class="ic">✨</span>Звички</button>
+    <button id="tabStats"><span class="ic">📊</span>Статистика</button>
+  </nav>
 </div>
 
-<!-- ================= Добавление / редактирование ================= -->
-<div class="sheet" id="editor">
+<!-- ===== Привычка: создать / изменить ===== -->
+<div class="sheet" id="habitSheet">
   <div class="sheet-head">
-    <button class="left" id="edCancel">Скасувати</button>
-    <h3 id="edTitle">Нова картка</h3>
-    <button class="right" id="edSave">Зберегти</button>
+    <button class="left" id="hsCancel">Скасувати</button>
+    <h3 id="hsTitle">Нова звичка</h3>
+    <button class="right" id="hsSave">Зберегти</button>
   </div>
-  <div class="sheet-body">
-    <label class="field">Скриншот із субтитрами</label>
-    <label class="pick" id="pick">
-      <span id="pickText"></span>
-      <img id="pickImg" class="hidden" alt="">
-      <input type="file" accept="image/*" id="fileInput" class="vh">
-    </label>
+  <div class="sheet-body"><div>
+    <div class="preview" id="hsPreview"></div>
 
-    <label class="field" for="edWords">Слова і переклад</label>
-    <textarea id="edWords" rows="3"></textarea>
+    <label class="field" for="hsName">Назва</label>
+    <input class="text" id="hsName" maxlength="40" autocomplete="off" placeholder="Пити воду">
 
-    <label class="field" for="edSentence">Переклад усього речення</label>
-    <textarea id="edSentence" rows="3"></textarea>
+    <label class="field">Емодзі</label>
+    <div class="emojis" id="hsEmojis"></div>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <input class="text emo-in" id="hsEmojiIn" maxlength="12" autocomplete="off" aria-label="Своє емодзі" style="flex:0 0 auto">
+      <span style="color:var(--muted);font-size:14px;flex:1">← своє</span>
+    </div>
 
-    <label class="field">Категорія</label>
-    <div class="chips" id="edCats"></div>
+    <label class="field">Колір</label>
+    <div class="colors" id="hsColors"></div>
 
-    <label class="field">Куди покласти</label>
+    <label class="field">Скільки разів за день</label>
+    <div class="stepper">
+      <button id="tgMinus" aria-label="Менше">−</button><b id="tgVal">1</b><button id="tgPlus" aria-label="Більше">＋</button>
+      <span id="tgUnit"></span>
+    </div>
+
+    <label class="field">Розклад</label>
     <div class="seg">
-      <button type="button" id="stNew">Нові</button>
-      <button type="button" id="stMain">Рандомайзер</button>
+      <button id="scDaily">Щодня</button>
+      <button id="scDays">Дні тижня</button>
+      <button id="scWeekly">N на тиждень</button>
+    </div>
+    <div class="chips" id="hsDays" style="margin-top:12px"></div>
+    <div class="stepper" id="hsWeekly" style="margin-top:12px">
+      <button id="pwMinus" aria-label="Менше">−</button><b id="pwVal">3</b><button id="pwPlus" aria-label="Більше">＋</button>
+      <span id="pwUnit"></span>
     </div>
 
-    <button class="btn-wide danger hidden" id="edDelete">Видалити картку</button>
-  </div>
+    <button class="btn-wide danger hidden" id="hsDelete">Видалити звичку</button>
+  </div></div>
 </div>
 
-<!-- ================= Словарь: список, синхронизация, бэкап ================= -->
-<div class="sheet" id="library">
+<!-- ===== Задача: изменить ===== -->
+<div class="sheet" id="taskSheet">
   <div class="sheet-head">
-    <button class="left" id="libSelect" style="visibility:hidden">Скасувати</button>
-    <h3 id="libTitle">Словник</h3>
-    <button class="right" id="libClose" style="visibility:hidden">Зберегти</button>
+    <button class="left" id="tsCancel">Скасувати</button>
+    <h3>Задача</h3>
+    <button class="right" id="tsSave">Зберегти</button>
   </div>
-  <div class="sheet-body">
-    <div class="box">
-      <p><b>Фільтр рандомайзера</b></p>
-      <div id="catList"></div>
-      <div class="add-cat">
-        <input class="text" id="newCat" placeholder="Нова категорія" maxlength="40" autocomplete="off">
-        <button id="addCat" aria-label="Додати категорію">＋</button>
-      </div>
+  <div class="sheet-body"><div>
+    <label class="field" for="tsTitle">Що зробити</label>
+    <input class="text" id="tsTitle" maxlength="200" autocomplete="off">
+    <label class="field" for="tsDate">Дата</label>
+    <input class="text" type="date" id="tsDate">
+    <div class="chips" style="margin-top:10px">
+      <button id="tsToday">Сьогодні</button><button id="tsTomorrow">Завтра</button>
     </div>
-
-    <button class="dev-toggle" id="devToggle">⚙ Налаштування розробника ▸</button>
-    <div id="devBox" class="hidden">
-    <div class="box">
-      <p><b>Синхронізація</b></p>
-      <p class="small" id="syncInfo"></p>
-      <label class="field" for="syncRepo">Закритий репозиторій (логін/назва)</label>
-      <input class="text" id="syncRepo" placeholder="vokank1-ui/kadry-data" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <label class="field" for="syncToken">Ключ доступу (token)</label>
-      <input class="text" id="syncToken" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-      <div class="row">
-        <button class="btn-wide accent" id="syncSave">Зберегти</button>
-        <button class="btn-wide" id="syncNow">Синхронізувати</button>
-      </div>
-      <button class="btn-wide quiet hidden" id="syncOff">Вимкнути синхронізацію на цьому пристрої</button>
+    <label class="field" for="tsTime">Час</label>
+    <div class="row" style="align-items:center">
+      <input class="text" type="time" id="tsTime">
+      <button class="pill" id="tsNoTime" style="flex:0 0 auto;height:50px;color:var(--muted)">Без часу</button>
     </div>
-
-    <div class="box">
-      <p><b>Бекап</b></p>
-      <p class="small" id="lastBackup"></p>
-      <p class="small">Зберігає всі картки в один файл — його можна покласти у «Файли» або iCloud.</p>
-      <div class="row">
-        <button class="btn-wide accent" id="exportBtn">Експорт</button>
-        <label class="btn-wide" for="importInput">Імпорт</label>
-      </div>
-      <button class="btn-wide accent hidden" id="saveExport">💾 Зберегти файл бекапу</button>
-      <input type="file" id="importInput" class="vh">
-    </div>
-
-    <div class="box">
-      <p><b>Перенесення з Telegram</b></p>
-      <p class="small">Лише на комп’ютері, у Chrome або Edge. Обери папку, яку створив Telegram Desktop під час «Експорту історії чату» (формат JSON).</p>
-      <label class="btn-wide" for="tgInput" id="tgLabel">Імпорт із Telegram</label>
-      <input type="file" id="tgInput" class="vh" webkitdirectory multiple>
-    </div>
-    </div><!-- /devBox -->
-
-    <button class="btn-wide accent hidden" id="moveAllNew" style="margin:0 0 12px"></button>
-
-    <div class="grid-head">
-      <h4 id="gridTitle"></h4>
-      <select class="text" id="gridFilter" aria-label="Показати картки"></select>
-    </div>
-    <div class="grid" id="grid"></div>
-  </div>
-  <div class="selbar hidden" id="selBar">
-    <button class="sel-all" id="selAll">Усі</button>
-    <button class="sel-cat" id="selCat" disabled>Категорія</button>
-    <button class="sel-del" id="selDelete" disabled>Видалити (0)</button>
-  </div>
-</div>
-
-<!-- ================= Просмотр карточек по порядку ================= -->
-<div class="sheet viewer" id="viewer">
-  <div class="sheet-head">
-    <button class="left" id="vClose">Закрити</button>
-    <h3 id="vPos"></h3>
-    <button class="right" id="vEdit" aria-label="Редагувати картку" style="font-size:26px;line-height:1">⋯</button>
-  </div>
-  <div class="stage" id="vStage">
-    <img id="vImg" alt="">
-    <div class="reveal" id="vReveal">
-      <div class="words" id="vWords"></div>
-      <div class="sentence" id="vSentence"></div>
-    </div>
-  </div>
-  <div class="chips v-cats" id="vCats"></div>
-  <div class="v-nav">
-    <button class="btn-icon" id="vPrev" aria-label="Попередня">←</button>
-    <div class="v-hint"></div>
-    <button class="btn-icon" id="vNext" aria-label="Наступна">→</button>
-  </div>
-</div>
-
-<!-- ================= Выбор категории для нескольких карточек ================= -->
-<div class="modal" id="catModal">
-  <div class="panel">
-    <h3 id="catModalTitle">Категорія</h3>
-    <div id="catModalList"></div>
-    <button class="btn-wide quiet" id="catModalCancel">Скасувати</button>
-  </div>
+    <button class="btn-wide danger" id="tsDelete">Видалити задачу</button>
+  </div></div>
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script>
 /* =====================================================================
-   Хранилище на устройстве: IndexedDB.
-   Карточка: { id, created, updated, image (Blob), words, sentence,
-               status: 'new' | 'main', img (путь картинки на GitHub), dirty (есть неотправленные изменения) }
-   Удалённая карточка («надгробие»): { id, deleted: true, updated, dirty } — нужна, чтобы удаление
-   дошло до других устройств.
+   Day 1 (раньше «Деньок») — привычки, задачи, статистика.
+   Данные — в IndexedDB на устройстве. Три хранилища (у каждой записи id и updated):
+     habits: { id, created, updated, name, emoji, color, target, sched: 'daily'|'days'|'weekly',
+               days: [0..6] (0 = понедельник), perWeek, start: 'YYYY-MM-DD', order }
+     tasks:  { id, created, updated, title, date: 'YYYY-MM-DD', time: 'HH:MM' | '', done, doneOn }
+     marks:  { id: 'habitId|YYYY-MM-DD', h, d, n (сколько раз отмечено), updated }
+   Удалённое — «надгробие» { id, deleted: true, updated }, чтобы удаление дошло до других устройств.
+   Слияние (синхронизация и импорт): по каждой записи побеждает та, у которой updated больше.
    ===================================================================== */
-const DB_NAME = 'kadry-db';
-const STORE = 'cards';    // тексты карточек (без картинок)
-const IMG = 'images';     // картинки: ключ = id карточки. Пишутся ОДИН раз.
-let db;
+const APP = 'denok';
+const VERSION = '1.0';
+const DB_NAME = 'denok-db';
+const KINDS = ['habits', 'tasks', 'marks'];
+const S = { habits: new Map(), tasks: new Map(), marks: new Map() };
+let db = null;
 
-/* Почему картинки отдельно: на iPhone Safari при повторном сохранении записи с картинкой
-   портит уже открытые ссылки на эту картинку (белый квадрат с синим значком).
-   Поэтому смена категории, перенос, синхронизация меняют только тексты, а картинку не трогают. */
 function openDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
+    const req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = () => {
       const d = req.result;
-      const t = req.transaction;
-      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
-      if (!d.objectStoreNames.contains(IMG)) {
-        // Переезд со старой версии: переносим картинки из карточек в отдельное хранилище
-        const imgs = d.createObjectStore(IMG);
-        t.objectStore(STORE).openCursor().onsuccess = ev => {
-          const cur = ev.target.result;
-          if (!cur) return;
-          const r = cur.value;
-          if (r.image) {
-            imgs.put(r.image, r.id);
-            delete r.image;
-            cur.update(r);
-          }
-          cur.continue();
-        };
-      }
+      for (const k of KINDS) if (!d.objectStoreNames.contains(k)) d.createObjectStore(k, { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('blocked'));
   });
 }
-
-// Картинки, которые уже лежат в хранилище — их повторно не записываем
-const storedBlobs = new WeakSet();
-
 function dbLoadAll() {
   return new Promise((resolve, reject) => {
-    const t = db.transaction([STORE, IMG], 'readonly');
-    let recs = [];
-    const imgs = new Map();
-    t.objectStore(STORE).getAll().onsuccess = e => { recs = e.target.result; };
-    t.objectStore(IMG).openCursor().onsuccess = e => {
-      const c = e.target.result;
-      if (c) { imgs.set(c.key, c.value); c.continue(); }
-    };
-    t.oncomplete = () => {
-      for (const r of recs) {
-        if (r.deleted) continue;
-        r.image = imgs.get(r.id) || r.image || null;
-        if (r.image) storedBlobs.add(r.image);
-      }
-      resolve(recs);
-    };
+    const t = db.transaction(KINDS, 'readonly');
+    const out = {};
+    for (const k of KINDS) t.objectStore(k).getAll().onsuccess = e => { out[k] = e.target.result; };
+    t.oncomplete = () => resolve(out);
     t.onerror = () => reject(t.error);
   });
 }
-
-// Сохранить карточки: текст — всегда, картинку — только если она новая
+// list: [[kind, record], ...]
 function dbPutMany(list) {
+  if (!db || !list.length) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const t = db.transaction([STORE, IMG], 'readwrite');
-    const cs = t.objectStore(STORE), is = t.objectStore(IMG);
-    const fresh = [];
-    for (const r of list) {
-      const { image, ...meta } = r;
-      cs.put(meta);
-      if (r.deleted) is.delete(r.id);
-      else if (image && !storedBlobs.has(image)) { is.put(image, r.id); fresh.push(image); }
-    }
-    t.oncomplete = () => { fresh.forEach(b => storedBlobs.add(b)); resolve(); };
+    const t = db.transaction(KINDS, 'readwrite');
+    for (const [k, r] of list) t.objectStore(k).put(r);
+    t.oncomplete = () => resolve();
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
   });
 }
-function dbPut(rec) { return dbPutMany([rec]); }
 
 /* ---------- Мелкие помощники ---------- */
 const $ = id => document.getElementById(id);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
 
 let toastTimer;
 function toast(msg) {
@@ -464,1053 +530,15 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-// Скриншот сохраняется как есть, без потери качества.
-// Уменьшаются только гигантские фото больше 4000px (обычные скриншоты такими не бывают).
-function prepareImage(file) {
-  return new Promise(resolve => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const MAX = 4000;
-      if (Math.max(img.naturalWidth, img.naturalHeight) <= MAX) {
-        URL.revokeObjectURL(url);
-        resolve(file);
-        return;
-      }
-      const k = MAX / Math.max(img.naturalWidth, img.naturalHeight);
-      const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      c.getContext('2d').drawImage(img, 0, 0, w, h);
-      URL.revokeObjectURL(url);
-      c.toBlob(b => resolve(b || file), 'image/jpeg', 0.93);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
-    img.src = url;
-  });
-}
-
-function blobToDataURL(blob) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
-}
-async function blobToB64(blob) {
-  const d = await blobToDataURL(blob);
-  return d.slice(d.indexOf(',') + 1);
-}
-function dataURLToBlob(dataUrl) {
-  const [head, b64] = dataUrl.split(',');
-  const mime = (head.match(/data:(.*?);/) || [])[1] || 'image/jpeg';
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-function extFor(blob) {
-  const t = (blob && blob.type) || '';
-  if (t.includes('png')) return 'png';
-  if (t.includes('webp')) return 'webp';
-  if (t.includes('gif')) return 'gif';
-  if (t.includes('heic')) return 'heic';
-  return 'jpg';
-}
-function mimeFor(path) {
-  const e = path.split('.').pop().toLowerCase();
-  return { png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic' }[e] || 'image/jpeg';
-}
-
-/* =====================================================================
-   Состояние
-   ===================================================================== */
-let cards = [];               // живые карточки
-const tombs = new Map();      // удалённые карточки (надгробия) по id
-let deck = [];                // перемешанная «колода» id текущей вкладки
-let current = null;           // карточка на экране
-let frameUrl = null;
-let lastTap = 0;
-let mode = localStorage.getItem('kadry-mode') === 'new' ? 'new' : 'main';
-
-const statusOf = c => (c.status === 'new' ? 'new' : 'main');
-const recordOf = id => cards.find(c => c.id === id) || tombs.get(id);
-// Карточки текущей вкладки. В рандомайзере учитывается фильтр по категориям.
-const pool = () => cards.filter(c => statusOf(c) === mode && (mode !== 'main' || inFilter(c)));
-
-/* =====================================================================
-   Категории (сериалы)
-   Список категорий синхронизируется между устройствами.
-   Галочки фильтра — свои на каждом устройстве.
-   ===================================================================== */
-const CATS_KEY = 'kadry-cats';
-const FILTER_KEY = 'kadry-filter';
-const LAST_CAT_KEY = 'kadry-last-cat';
-const DEFAULT_CATS = ['Game of Thrones', 'Friends', 'The Boys'];
-
-function readCats() {
-  try {
-    const c = JSON.parse(localStorage.getItem(CATS_KEY));
-    if (c && typeof c === 'object') return c;
-  } catch {}
-  const d = {};
-  DEFAULT_CATS.forEach((name, i) => { d[name] = { name, created: i + 1, updated: 1 }; });
-  return d;
-}
-let catsMem = readCats();
-const getCats = () => catsMem;
-function saveCats(c) {
-  catsMem = c;
-  localStorage.setItem(CATS_KEY, JSON.stringify(c));
-}
-function activeCatNames() {
-  return Object.values(catsMem).filter(c => !c.deleted)
-    .sort((a, b) => (a.created || 0) - (b.created || 0)).map(c => c.name);
-}
-// Категория карточки ('' = без категории; удалённая категория тоже считается «без категории»)
-function catOf(card) {
-  const n = card.cat || '';
-  return n && catsMem[n] && !catsMem[n].deleted ? n : '';
-}
-
-let excluded = new Set();
-try { excluded = new Set(JSON.parse(localStorage.getItem(FILTER_KEY) || '[]')); } catch {}
-const inFilter = c => !excluded.has(catOf(c));
-const saveFilter = () => localStorage.setItem(FILTER_KEY, JSON.stringify([...excluded]));
-
-// Слияние списка категорий с GitHub. Возвращает true, если на GitHub нужно отправить наш вариант.
-function mergeCats(remoteCats) {
-  const r = remoteCats && typeof remoteCats === 'object' ? remoteCats : {};
-  const local = { ...catsMem };
-  for (const [n, rc] of Object.entries(r)) {
-    const l = local[n];
-    if (!l || (rc.updated || 0) > (l.updated || 0)) local[n] = rc;
-  }
-  let pushNeeded = false;
-  for (const [n, l] of Object.entries(local)) {
-    const rc = r[n];
-    if (!rc || (l.updated || 0) > (rc.updated || 0) || !!l.deleted !== !!rc.deleted) pushNeeded = true;
-  }
-  saveCats(local);
-  return pushNeeded;
-}
-
-function renderCatList() {
-  const list = $('catList');
-  list.innerHTML = '';
-  const counts = new Map();
-  cards.forEach(c => {
-    if (statusOf(c) !== 'main') return;
-    const k = catOf(c);
-    counts.set(k, (counts.get(k) || 0) + 1);
-  });
-  const rows = [...activeCatNames().map(n => ({ key: n, label: n, del: true })), { key: '', label: 'Без категорії', del: false }];
-  for (const r of rows) {
-    const row = document.createElement('div');
-    row.className = 'cat-row';
-    const lab = document.createElement('label');
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !excluded.has(r.key);
-    cb.addEventListener('change', () => {
-      if (cb.checked) excluded.delete(r.key); else excluded.add(r.key);
-      saveFilter();
-      markLibChanged();
-      deck = [];
-      updateCount();
-      if (mode === 'main' && (!current || !inFilter(current))) { current = null; nextCard(); }
-      else if (mode === 'main' && !current) nextCard();
-    });
-    const name = document.createElement('span');
-    name.textContent = r.label;
-    const cnt = document.createElement('span');
-    cnt.className = 'cnt';
-    cnt.textContent = counts.get(r.key) || 0;
-    lab.append(cb, name, cnt);
-    row.append(lab);
-    if (r.del) {
-      const d = document.createElement('button');
-      d.className = 'del';
-      d.textContent = '×';
-      d.setAttribute('aria-label', 'Видалити категорію');
-      d.addEventListener('click', () => deleteCategory(r.key));
-      row.append(d);
-    } else {
-      const spacer = document.createElement('span');
-      spacer.style.cssText = 'width:36px;flex-shrink:0';
-      row.append(spacer);
-    }
-    list.append(row);
-  }
-}
-
-function addCategory() {
-  const name = $('newCat').value.trim().replace(/\s+/g, ' ');
-  if (!name) { toast('Впиши назву категорії'); return; }
-  if (activeCatNames().some(n => n.toLowerCase() === name.toLowerCase())) { toast('Така категорія вже є'); return; }
-  const now = Date.now();
-  saveCats({ ...catsMem, [name]: { name, created: now, updated: now } });
-  $('newCat').value = '';
-  afterLocalChange();
-}
-$('addCat').addEventListener('click', addCategory);
-$('newCat').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } });
-
-async function deleteCategory(name) {
-  const ids = cards.filter(c => c.cat === name).map(c => c.id);
-  const msg = `Видалити категорію «${name}»?` + (ids.length ? `\nЇї картки (${ids.length}) не видаляться, а стануть «Без категорії».` : '');
-  if (!confirm(msg)) return;
-  saveCats({ ...catsMem, [name]: { ...catsMem[name], name, deleted: true, updated: Date.now() } });
-  excluded.delete(name);
-  saveFilter();
-  if (ids.length) await setCategory(ids, '');
-  else afterLocalChange();
-  toast(`Категорію «${name}» видалено`);
-}
-
-async function setCategory(ids, cat) {
-  const now = Date.now();
-  const list = [];
-  for (const id of ids) {
-    const c = cards.find(x => x.id === id);
-    if (!c || (c.cat || '') === cat) continue;
-    list.push({ ...c, cat, updated: now, dirty: true });
-  }
-  if (list.length) {
-    await dbPutMany(list);
-    list.forEach(upsertLocal);
-  }
-  afterLocalChange();
-  const cur = current && cards.find(c => c.id === current.id);
-  if (cur) current = cur;
-  if (mode === 'main' && cur && !inFilter(cur)) { current = null; nextCard(); }
-  return list.length;
-}
-
-// Окно «Указать категорию» для выделенных карточек
-function openCatModal() {
-  const list = $('catModalList');
-  list.innerHTML = '';
-  $('catModalTitle').textContent = `Категорія для вибраних: ${selected.size} шт.`;
-  for (const [key, label] of [...activeCatNames().map(n => [n, n]), ['', 'Без категорії']]) {
-    const b = document.createElement('button');
-    b.className = 'btn-wide';
-    b.textContent = label;
-    b.addEventListener('click', async () => {
-      closeCatModal();
-      const ids = [...selected];
-      setSelectMode(false);
-      await setCategory(ids, key);
-      toast(`Готово: ${ids.length} шт. → ${label}`);
-    });
-    list.append(b);
-  }
-  $('catModal').classList.add('open');
-}
-function closeCatModal() { $('catModal').classList.remove('open'); }
-$('catModalCancel').addEventListener('click', closeCatModal);
-$('catModal').addEventListener('click', e => { if (e.target === $('catModal')) closeCatModal(); });
-
-function normalize(r) {
-  if (r.status !== 'new') r.status = 'main';
-  if (!r.updated) r.updated = r.created || Date.now();
-  return r;
-}
-function upsertLocal(card) {
-  const i = cards.findIndex(c => c.id === card.id);
-  if (i >= 0) cards[i] = card; else cards.push(card);
-  tombs.delete(card.id);
-}
-function removeLocal(id, tomb) {
-  cards = cards.filter(c => c.id !== id);
-  deck = deck.filter(x => x !== id);
-  if (tomb) tombs.set(id, tomb);
-}
-// Всё, что нужно сделать после любого изменения карточек на этом устройстве
-function afterLocalChange() {
-  markLibChanged();
-  updateCount();
-  refreshOpenLists();
-  scheduleSync();
-}
-// Если открыт просмотр по порядку — обновляем только его (список под ним перерисуется при закрытии)
-function refreshOpenLists() {
-  if (viewerOpen()) renderViewer();
-  else if (libraryOpen()) renderLibrary();
-}
-
-/* =====================================================================
-   Главный экран
-   ===================================================================== */
-function updateCount() {
-  const nNew = cards.filter(c => statusOf(c) === 'new').length;
-  const nMain = cards.filter(c => statusOf(c) === 'main' && inFilter(c)).length;
-  $('cntMain').textContent = nMain ? nMain : '';
-  $('cntNew').textContent = nNew ? nNew : '';
-  $('tabMain').classList.toggle('active', mode === 'main');
-  $('tabNew').classList.toggle('active', mode === 'new');
-  $('next').disabled = (mode === 'new' ? nNew : nMain) < 1;
-  $('backupDot').classList.toggle('hidden', !backupOverdue());
-}
-
-function setMode(m) {
-  if (mode === m) return;
-  mode = m;
-  localStorage.setItem('kadry-mode', m);
-  deck = [];
-  current = null;
-  hist = []; histPos = -1;     // у каждой вкладки своя история
-  updateCount();
-  nextCard();
-}
-$('tabMain').addEventListener('click', () => setMode('main'));
-$('tabNew').addEventListener('click', () => setMode('new'));
-
-function nextCard() {
-  const p = pool();
-  if (!p.length) { showEmpty(); return; }
-  if (!deck.length) {
-    deck = shuffle(p.map(c => c.id));
-    // чтобы новый круг не начался с той же карточки
-    if (current && deck.length > 1 && deck[deck.length - 1] === current.id) {
-      [deck[0], deck[deck.length - 1]] = [deck[deck.length - 1], deck[0]];
-    }
-  }
-  while (deck.length) {
-    const id = deck.pop();
-    const card = cards.find(c => c.id === id);
-    if (card && statusOf(card) === mode) { showCard(card); return; }
-  }
-  nextCard();
-}
-
-// Следующая картинка колоды готовится заранее, чтобы смена была мгновенной
-let preload = null;   // { id, image, url }
-function preloadNext() {
-  const id = deck[deck.length - 1];
-  if (!id || (preload && preload.id === id)) return;
-  const c = cards.find(x => x.id === id);
-  if (!c) return;
-  if (preload) URL.revokeObjectURL(preload.url);
-  preload = { id, image: c.image, url: URL.createObjectURL(c.image) };
-  const im = new Image();
-  im.src = preload.url;
-  if (im.decode) im.decode().catch(() => {});
-}
-
-function showCard(card, fromHistory = false) {
-  if (!fromHistory) histPush(card.id);
-  current = card;
-  if (frameUrl) URL.revokeObjectURL(frameUrl);
-  if (preload && preload.id === card.id && preload.image === card.image) {
-    frameUrl = preload.url;
-    preload = null;
-  } else {
-    frameUrl = URL.createObjectURL(card.image);
-  }
-  const f = $('frame');
-  f.src = frameUrl;
-  f.classList.remove('hidden', 'leave-up');   // картинка просто меняется, без анимации
-  setTimeout(preloadNext, 50);
-  $('empty').classList.add('hidden');
-  $('rWords').textContent = card.words || '';
-  $('rSentence').textContent = card.sentence || '';
-  $('revealActions').classList.toggle('hidden', statusOf(card) !== 'new');
-  $('reveal').classList.remove('open');
-  $('reveal').classList.remove('hidden');
-  $('hint').classList.remove('hidden');
-  $('moreBtn').classList.remove('hidden');
-}
-
-function showEmpty() {
-  current = null;
-  $('moreBtn').classList.add('hidden');
-  $('frame').classList.add('hidden');
-  $('frame').removeAttribute('src');
-  $('reveal').classList.remove('open');
-  $('reveal').classList.add('hidden');
-  $('hint').classList.add('hidden');
-  if (mode === 'new') {
-    $('emptyTitle').textContent = 'Нових карток немає';
-    $('emptyText').textContent = 'Додай нові через «＋» — вони з’являться тут. Вивчені переноси в рандомайзер.';
-  } else if (!cards.length) {
-    $('emptyTitle').textContent = 'Карток поки немає';
-    $('emptyText').textContent = 'Натисни «＋», щоб додати першу, або завантаж бекап через «☰ → Налаштування розробника → Імпорт».';
-  } else if (cards.some(c => statusOf(c) === 'main')) {
-    $('emptyTitle').textContent = 'Під фільтр нічого не підходить';
-    $('emptyText').textContent = 'Постав галочки біля потрібних категорій у «☰ → Фільтр рандомайзера».';
-  } else {
-    $('emptyTitle').textContent = 'У рандомайзері порожньо';
-    $('emptyText').textContent = 'Усі картки зараз у вкладці «Нові». Вивчив слово — натисни «У рандомайзер».';
-  }
-  $('empty').classList.remove('hidden');
-}
-
-/* ---------- Жесты на кадре ----------
-   Обычный режим:
-     • нажатие — показать/скрыть перевод;
-     • свайп влево — открыть «☰»;
-     • свайп вверх (в рандомайзере) — карточка уходит в «Нові».
-   Полный экран:
-     • нажатие в правой трети — следующая карточка; двойное нажатие там — перевод;
-     • нажатие в левой/средней части — перевод;
-     • свайп вверх (в рандомайзере) — карточка уходит в «Нові».
-   В повёрнутом полноэкранном режиме направления считаются относительно картинки. */
-let gStart = null;
-let rightTapTimer = null;
-const appEl = () => document.querySelector('.app');
-
-function toggleReveal() {
-  $('reveal').classList.toggle('open');
-  $('hint').classList.toggle('hidden', $('reveal').classList.contains('open'));
-}
-// Смещение пальца в координатах картинки (в режиме поворота она повёрнута на 90°)
-function toLocal(dx, dy) {
-  return appEl().classList.contains('rot') ? { dx: dy, dy: -dx } : { dx, dy };
-}
-// Где по ширине картинки нажали: 0 — левый край, 1 — правый
-function tapFraction(e) {
-  if (appEl().classList.contains('rot')) return e.clientY / window.innerHeight;
-  const r = $('stage').getBoundingClientRect();
-  return (e.clientX - r.left) / r.width;
-}
-
-const anyOverlayOpen = () => viewerOpen() || $('editor').classList.contains('open') || $('catModal').classList.contains('open');
-const onMainScreen = () => !libraryOpen() && !anyOverlayOpen();
-const isStageTarget = el => !!(el && el.closest && el.closest('#stage') && !el.closest('.actions') && !el.closest('.float-btn'));
-
-// Общая логика жеста: где начался, на сколько сдвинулся палец (в пикселях экрана), где отпущен
-function handleGesture(target, rawDx, rawDy, x, y) {
-  // Движение внутри поля ввода — это выделение текста, а не свайп
-  if (target && target.closest && target.closest('input, textarea, select')) return false;
-  // «☰» открыт (он выезжает слева): палец влево — закрыть, вернуться к карточкам
-  if (libraryOpen() && !anyOverlayOpen()) {
-    if (rawDx < -60 && Math.abs(rawDx) > Math.abs(rawDy) * 1.5) closeLibrary();
-    return false;
-  }
-  if (!onMainScreen()) return false;
-  const isFull = appEl().classList.contains('full');
-  const { dx, dy } = toLocal(rawDx, rawDy);
-  if (Math.hypot(dx, dy) > 40) { onSwipe(dx, dy, isFull, isStageTarget(target)); return false; }
-  if (isStageTarget(target)) { onTap({ clientX: x, clientY: y }); return true; }
-  return false;
-}
-
-function onSwipe(dx, dy, isFull, onStage) {
-  if (Math.abs(dx) > Math.abs(dy) * 1.3) {
-    // палец вправо — настройки выезжают слева (с любого места главного экрана, кроме полного экрана)
-    if (dx > 0 && seq) { exitSeq(); return; }        // просмотр из «☰» — назад в «☰»
-    if (dx > 0 && !isFull) openLibrary();
-    return;
-  }
-  const up = onStage && dy < 0 && Math.abs(dy) > Math.abs(dx) * 1.3 && current;
-  // просмотр из «☰», телефон вертикально: вверх — назад в «☰» к этой карточке
-  if (up && seq && !isFull) { exitSeqAnimated(); return; }
-  // вверх по кадру: из «Рандомайзера» — в «Нові», из «Нових» — в «Рандомайзер»
-  if (up) sendCurrentToOtherList();
-}
-
-/* Палец (iPhone). Ловим касания на уровне всего документа.
-   iPhone в приложении с экрана «Домой» любит «пружинить» страницу и при этом обрывает жест
-   (присылает touchcancel вместо touchend). Поэтому: на главном экране пружину отключаем,
-   а если жест всё же оборвался — досчитываем его по последнему положению пальца. */
-let tg = null;
-document.addEventListener('touchstart', e => {
-  if (e.touches.length !== 1) { tg = null; return; }
-  const t = e.touches[0];
-  tg = { x: t.clientX, y: t.clientY, lx: t.clientX, ly: t.clientY, target: e.target };
-}, { passive: true });
-document.addEventListener('touchmove', e => {
-  if (!tg) return;
-  const t = e.touches[0];
-  tg.lx = t.clientX; tg.ly = t.clientY;
-  if (onMainScreen() && !(tg.target.closest && tg.target.closest('#reveal'))) e.preventDefault();
-}, { passive: false });
-document.addEventListener('touchend', e => {
-  if (!tg) return;
-  const s = tg; tg = null;
-  const t = e.changedTouches[0];
-  const handledTap = handleGesture(s.target, t.clientX - s.x, t.clientY - s.y, t.clientX, t.clientY);
-  if (handledTap) e.preventDefault();   // тап по кадру обработан — без лишнего «клика»
-}, { passive: false });
-document.addEventListener('touchcancel', () => {
-  if (!tg) return;
-  const s = tg; tg = null;
-  const dx = s.lx - s.x, dy = s.ly - s.y;
-  if (Math.hypot(dx, dy) > 40) handleGesture(s.target, dx, dy, s.lx, s.ly);   // только свайпы, не тапы
-}, { passive: true });
-
-// Мышь (компьютер): те же жесты перетаскиванием
-let mStart = null;
-document.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'mouse') return;
-  mStart = { x: e.clientX, y: e.clientY, target: e.target };
-});
-document.addEventListener('pointerup', e => {
-  if (e.pointerType !== 'mouse' || !mStart) return;
-  const s = mStart; mStart = null;
-  handleGesture(s.target, e.clientX - s.x, e.clientY - s.y, e.clientX, e.clientY);
-});
-
-/* Нажатия по кадру (одинаково в обычном и полноэкранном режиме, в обеих вкладках):
-   • правая треть — следующая карточка;
-   • левая треть — предыдущая;
-   • двойное нажатие в левой или правой трети — перевод;
-   • середина — перевод.
-   Одиночное нажатие по краю срабатывает через 0.28 с: ждём, не будет ли второго. */
-function onTap(e) {
-  if (!current) return;
-  const f = tapFraction(e);
-  const side = f > 0.67 ? 'right' : f < 0.33 ? 'left' : null;
-  if (side) {
-    if (rightTapTimer) { clearTimeout(rightTapTimer); rightTapTimer = null; toggleReveal(); return; }
-    rightTapTimer = setTimeout(() => {
-      rightTapTimer = null;
-      if (side === 'right') goNext(); else goPrev();
-    }, 280);
-    return;
-  }
-  if (rightTapTimer) { clearTimeout(rightTapTimer); rightTapTimer = null; }
-  // Второе нажатие в течение 0.4 с игнорируется — так двойной тап по центру тоже просто открывает перевод
-  const now = Date.now();
-  if (now - lastTap < 400) return;
-  lastTap = now;
-  toggleReveal();
-}
-
-/* История показанных карточек — чтобы левая треть возвращала предыдущую.
-   После шага назад правая треть сначала идёт вперёд по истории, потом — новые случайные. */
-let hist = [], histPos = -1;
-const histCard = id => { const c = cards.find(x => x.id === id); return c && pool().includes(c) ? c : null; };
-function histPush(id) {
-  if (hist[histPos] === id) return;                 // та же карточка (перерисовка) — не дублируем
-  hist = hist.slice(0, histPos + 1);
-  hist.push(id);
-  if (hist.length > 300) hist.shift();
-  histPos = hist.length - 1;
-}
-/* ---------- Просмотр из «☰» во весь экран ----------
-   Нажатие на карточку в списке «☰» показывает её как в рандомайзере, но без панелей:
-   • телефон вертикально — картинка не повёрнута (верх сверху), на чёрном фоне;
-   • повернул горизонтально — картинка на весь экран;
-   • вернул вертикально после горизонтального — назад в «☰» к этой карточке;
-   • палец вправо — тоже назад в «☰».
-   Листает карточки по порядку списка «☰». */
-let seq = null;   // { list: [id...], index, saved: карточка главного экрана до просмотра }
-function openSeq(id) {
-  const list = visibleCards().sort(libSort).map(c => c.id);
-  seq = { list, index: Math.max(0, list.indexOf(id)), saved: current };
-  $('library').classList.remove('open');   // «☰» прячем (не закрываем) — вернёмся сюда
-  layout();
-  seqShow();
-}
-function seqShow() {
-  seq.list = seq.list.filter(id => cards.some(c => c.id === id));
-  if (!seq.list.length) { exitSeq(); return; }
-  seq.index = Math.max(0, Math.min(seq.index, seq.list.length - 1));
-  showCard(cards.find(c => c.id === seq.list[seq.index]), true);
-}
-function exitSeq() {
-  if (!seq) return;
-  const saved = seq.saved;
-  const lastId = current && current.id;      // на какой карточке остановились
-  seq = null;
-  setFullscreen(false);                       // вызывает layout() — снимет режим просмотра
-  const back = saved && cards.find(c => c.id === saved.id);
-  if (back && pool().includes(back)) showCard(back, true); else { current = null; nextCard(); }
-  $('library').classList.add('open');
-  renderLibrary();
-  // прокрутить ленту «☰» к карточке, на которой остановились
-  const el = lastId && [...$('grid').children].find(x => x.dataset.id === lastId);
-  if (el) el.scrollIntoView({ block: 'center' });
-}
-
-function goNext() {
-  if (seq) { if (seq.index < seq.list.length - 1) { seq.index++; seqShow(); } return; }
-  while (histPos < hist.length - 1) {
-    histPos++;
-    const c = histCard(hist[histPos]);
-    if (c) { showCard(c, true); return; }
-    hist.splice(histPos, 1); histPos--;              // карточку удалили или перенесли — выкидываем
-  }
-  nextCard();
-}
-function goPrev() {
-  if (seq) { if (seq.index > 0) { seq.index--; seqShow(); } return; }
-  while (histPos > 0) {
-    histPos--;
-    const c = histCard(hist[histPos]);
-    if (c) { showCard(c, true); return; }
-    hist.splice(histPos, 1);
-  }
-}
-
-let leaving = false;
-// Выход из просмотра «☰» свайпом вверх: картинка уплывает вверх (как при переносе), потом — «☰»
-async function exitSeqAnimated() {
-  if (leaving) return;
-  leaving = true;
-  $('frame').classList.add('leave-up');
-  $('reveal').classList.remove('open');
-  await sleep(200);
-  try { exitSeq(); } finally { leaving = false; }
-}
-async function sendCurrentToOtherList() {
-  if (leaving || !current) return;
-  leaving = true;
-  const id = current.id;
-  // в просмотре из «☰» — по статусу самой карточки, на главном экране — по открытой вкладке
-  const from = seq ? statusOf(current) : mode;
-  const target = from === 'main' ? 'new' : 'main';
-  $('frame').classList.add('leave-up');
-  $('reveal').classList.remove('open');
-  haptic();
-  await sleep(200);
-  try {
-    const n = await setStatus([id], target);
-    if (seq) {
-      // карточка остаётся в списке «☰» — просто идём к следующей
-      if (seq.index < seq.list.length - 1) seq.index++;
-      seqShow();
-    } else if (!n && current && current.id === id) showCard(current);   // ничего не поменялось — вернуть картинку
-  } catch (err) {
-    toast('Не вдалося перенести: ' + err.message);
-    if (current && current.id === id) showCard(current);
-  } finally {
-    leaving = false;
-  }
-}
-$('next').addEventListener('click', goNext);
-// «⋯» сверху — редактировать карточку на экране (в полноэкранном режиме кнопки нет)
-$('moreBtn').addEventListener('click', () => {
-  if (!current) return;
-  openEditor(current.id);
-  // В рандомайзере сразу прокручиваем вниз к «Куди покласти»: забытое слово — одно нажатие «Нові» и «Зберегти»
-  if (mode === 'main') scrollEditorToBottom();
-});
-function scrollEditorToBottom() {
-  const body = $('editor').querySelector('.sheet-body');
-  const go = () => { body.scrollTop = body.scrollHeight; };
-  requestAnimationFrame(go);
-  // картинка может догрузиться чуть позже и сдвинуть всё вниз — прокручиваем ещё раз
-  const img = $('pickImg');
-  if (!img.complete) img.addEventListener('load', go, { once: true });
-}
-$('moveBtn').addEventListener('click', async () => {
-  if (!current) return;
-  await setStatus([current.id], 'main');
-  toast('Перенесено в рандомайзер');
-});
-
-// Перенос карточек между «Новые» и «Рандомайзер»
-async function setStatus(ids, status) {
-  const now = Date.now();
-  const list = [];
-  for (const id of ids) {
-    const c = cards.find(x => x.id === id);
-    if (!c || statusOf(c) === status) continue;
-    list.push({ ...c, status, updated: now, dirty: true });
-  }
-  if (!list.length) return 0;
-  await dbPutMany(list);
-  list.forEach(upsertLocal);
-  const currentMoved = current && list.some(c => c.id === current.id);
-  afterLocalChange();
-  if (currentMoved && !seq) { current = null; nextCard(); }
-  return list.length;
-}
-
-// Удаление (оставляем «надгробие», чтобы удаление синхронизировалось)
-async function deleteCards(ids) {
-  const now = Date.now();
-  const list = ids.map(id => {
-    const c = cards.find(x => x.id === id);
-    return { id, deleted: true, updated: now, dirty: true, img: (c && c.img) || null };
-  });
-  await dbPutMany(list);
-  list.forEach(t => removeLocal(t.id, t));
-  const currentGone = current && ids.includes(current.id);
-  afterLocalChange();
-  if (currentGone) { current = null; nextCard(); }
-}
-
-/* ---------- Полный экран ----------
-   • Кнопка ⛶ — полный экран. Если телефон вертикально, кадр поворачивается на 90°:
-     поверни телефон боком, и кадр 16:9 займёт весь экран.
-   • Если повернуть телефон горизонтально, полный экран включается сам. */
-let fsMode = false;
-
-let wasLandscape = null;
-function layout() {
-  const w = window.innerWidth, h = window.innerHeight;
-  document.documentElement.style.setProperty('--W', w + 'px');
-  document.documentElement.style.setProperty('--H', h + 'px');
-  const phoneLandscape = w > h && h <= 500;
-  // Просмотр из «☰»: телефон вернули из горизонтального в вертикальное — назад в «☰»
-  if (seq && wasLandscape === true && !phoneLandscape && h > w) {
-    wasLandscape = false;
-    exitSeq();
-    return;
-  }
-  wasLandscape = phoneLandscape;
-  const app = document.querySelector('.app');
-  app.classList.toggle('seq', !!seq);
-  app.classList.toggle('fs', fsMode);
-  app.classList.toggle('full', fsMode || phoneLandscape);
-  app.classList.toggle('rot', fsMode && h > w);
-}
-function setFullscreen(on) {
-  fsMode = on;
-  const el = document.documentElement;
-  if (on && el.requestFullscreen && !document.fullscreenElement && !matchMedia('(pointer: coarse)').matches) {
-    el.requestFullscreen().catch(() => {});
-  }
-  if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-  layout();
-}
-$('fsBtn').addEventListener('click', () => { if (current) setFullscreen(true); });
-$('fsExit').addEventListener('click', () => { if (seq) exitSeq(); else setFullscreen(false); });
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && fsMode) { if (seq) exitSeq(); else setFullscreen(false); }
-});
-window.addEventListener('resize', layout);
-window.addEventListener('orientationchange', () => setTimeout(layout, 200));
-
-// На компьютере: стрелка вправо — следующий, пробел — показать/скрыть перевод
-document.addEventListener('keydown', e => {
-  // В просмотре по порядку: стрелки влево/вправо листают, пробел — перевод
-  if (viewerOpen() && !$('editor').classList.contains('open')) {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-    if (e.key === 'ArrowLeft') { e.preventDefault(); vGo(-1); }
-    if (e.key === 'ArrowRight') { e.preventDefault(); vGo(1); }
-    if (e.key === ' ') { e.preventDefault(); $('vReveal').classList.toggle('open'); }
-    if (e.key === 'Escape') closeViewer();
-    return;
-  }
-  // Esc в «☰» — закрыть настройки (на компьютере свайп вправо делать неудобно)
-  if (e.key === 'Escape' && libraryOpen() && !viewerOpen() && !$('editor').classList.contains('open') && !$('catModal').classList.contains('open')) {
-    closeLibrary();
-    return;
-  }
-  if (document.querySelector('.sheet.open') || !current) return;
-  if (e.key === 'Escape' && seq) { exitSeq(); return; }
-  if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
-  if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
-  if (e.key === ' ') {
-    e.preventDefault();
-    $('reveal').classList.toggle('open');
-    $('hint').classList.toggle('hidden', $('reveal').classList.contains('open'));
-  }
-});
-
-/* =====================================================================
-   Добавление / редактирование карточки
-   ===================================================================== */
-const PICK_HTML = '📷 Вибрати скриншот<small>На комп’ютері можна просто натиснути Ctrl+V або перетягнути картинку сюди</small>';
-let editingId = null;
-let pendingImage = null;
-let pickUrl = null;
-let edStatus = 'new';
-
-function setPickPreview(blob) {
-  if (pickUrl) URL.revokeObjectURL(pickUrl);
-  pickUrl = blob ? URL.createObjectURL(blob) : null;
-  $('pickImg').src = pickUrl || '';
-  $('pickImg').classList.toggle('hidden', !blob);
-  $('pickText').classList.toggle('hidden', !!blob);
-}
-function renderSeg() {
-  $('stNew').classList.toggle('active', edStatus === 'new');
-  $('stMain').classList.toggle('active', edStatus === 'main');
-}
-let edCat = '';
-/* Категории в редакторе карточки.
-   «＋» в конце — поле для новой категории; вышел из поля — категория создана и выбрана.
-   В течение 5 секунд после создания нажатие на неё снова открывает название для правки. */
-let edCatEditing = null;      // null | '+' (новая) | название, которое правим
-let recentCat = null;         // { name, at } — только что созданная категория
-const RENAME_WINDOW = 5000;
-
-function renderEdCats() {
-  const box = $('edCats');
-  box.innerHTML = '';
-  for (const [key, label] of [['', 'Без категорії'], ...activeCatNames().map(n => [n, n])]) {
-    if (key && edCatEditing === key) { box.append(catInput(key)); continue; }
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.classList.toggle('active', edCat === key);
-    b.addEventListener('click', () => {
-      if (key && recentCat && recentCat.name === key && Date.now() - recentCat.at < RENAME_WINDOW) {
-        edCatEditing = key;            // только что создали — можно поправить название
-      } else {
-        edCat = key;
-      }
-      renderEdCats();
-    });
-    box.append(b);
-  }
-  if (edCatEditing === '+') box.append(catInput(null));
-  else {
-    const plus = document.createElement('button');
-    plus.type = 'button';
-    plus.textContent = '＋';
-    plus.setAttribute('aria-label', 'Нова категорія');
-    plus.addEventListener('click', () => { edCatEditing = '+'; renderEdCats(); });
-    box.append(plus);
-  }
-  const inp = box.querySelector('input');
-  if (inp) { inp.focus(); inp.select(); keepAboveKeyboard(inp); }
-}
-
-/* iPhone не всегда сам прокручивает окно редактора к полю ввода, и клавиатура его закрывает.
-   Поэтому сами держим поле над клавиатурой: временно добавляем место снизу (чтобы было куда
-   прокрутить) и подкручиваем, пока клавиатура выезжает (visualViewport = видимая часть экрана). */
-function keepAboveKeyboard(inp) {
-  const body = $('editor').querySelector('.sheet-body');
-  const vv = window.visualViewport;
-  body.classList.add('kb-pad');
-  const fix = () => {
-    if (!inp.isConnected) return;
-    const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-    const r = inp.getBoundingClientRect();
-    const margin = 16;
-    if (r.bottom > visBottom - margin) body.scrollTop += r.bottom - (visBottom - margin);
-  };
-  fix();
-  const timers = [100, 250, 450, 700].map(ms => setTimeout(fix, ms));
-  if (vv) vv.addEventListener('resize', fix);
-  inp.addEventListener('blur', () => {
-    timers.forEach(clearTimeout);
-    if (vv) vv.removeEventListener('resize', fix);
-    body.classList.remove('kb-pad');
-  }, { once: true });
-}
-
-// Поле ввода названия категории (oldName = null — новая категория)
-function catInput(oldName) {
-  const inp = document.createElement('input');
-  inp.className = 'text cat-input';
-  inp.value = oldName || '';
-  inp.maxLength = 40;
-  inp.autocomplete = 'off';
-  let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    edCatEditing = null;
-    commitCatName(inp.value, oldName);
-    renderEdCats();
-  };
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
-  inp.addEventListener('blur', finish);
-  return inp;
-}
-
-function commitCatName(raw, oldName) {
-  const name = raw.trim().replace(/\s+/g, ' ');
-  if (!name || name === oldName) return;
-  if (activeCatNames().some(n => n !== oldName && n.toLowerCase() === name.toLowerCase())) {
-    toast('Така категорія вже є');
-    return;
-  }
-  const now = Date.now();
-  if (!oldName) {
-    saveCats({ ...catsMem, [name]: { name, created: now, updated: now } });
-    recentCat = { name, at: now };
-  } else {
-    // переименование только что созданной: старое название — в удалённые, новое — вместо него
-    const old = catsMem[oldName] || {};
-    saveCats({ ...catsMem,
-      [oldName]: { ...old, name: oldName, deleted: true, updated: now },
-      [name]: { name, created: old.created || now, updated: now } });
-    if (recentCat && recentCat.name === oldName) recentCat = { name, at: recentCat.at };
-    const ids = cards.filter(c => c.cat === oldName).map(c => c.id);
-    if (ids.length) setCategory(ids, name);
-  }
-  edCat = name;
-  afterLocalChange();
-}
-$('stNew').addEventListener('click', () => { edStatus = 'new'; renderSeg(); });
-$('stMain').addEventListener('click', () => { edStatus = 'main'; renderSeg(); });
-
-function openEditor(id = null) {
-  editingId = id;
-  pendingImage = null;
-  $('fileInput').value = '';
-  $('pickText').innerHTML = PICK_HTML;
-  const card = id ? cards.find(c => c.id === id) : null;
-  $('edTitle').textContent = card ? 'Редагувати картку' : 'Нова картка';
-  $('edWords').value = card ? card.words : '';
-  $('edSentence').value = card ? card.sentence : '';
-  edStatus = card ? statusOf(card) : 'new';
-  renderSeg();
-  // Нова картка получает категорию, выбранную в прошлый раз (удобно, когда добавляешь пачку из одного сериала)
-  const lastCat = localStorage.getItem(LAST_CAT_KEY) || '';
-  edCat = card ? catOf(card) : (catsMem[lastCat] && !catsMem[lastCat].deleted ? lastCat : '');
-  edCatEditing = null;
-  renderEdCats();
-  $('edDelete').classList.toggle('hidden', !card);
-  setPickPreview(card ? card.image : null);
-  $('editor').classList.add('open');
-  $('editor').querySelector('.sheet-body').scrollTop = 0;   // по умолчанию — сверху
-}
-function closeEditor() {
-  $('editor').classList.remove('open');
-  setPickPreview(null);
-}
-
-$('openAdd').addEventListener('click', () => openEditor());
-$('edCancel').addEventListener('click', closeEditor);
-
-async function handlePicked(file) {
-  $('pickText').textContent = 'Обробляю…';
-  $('pickText').classList.remove('hidden');
-  pendingImage = await prepareImage(file);
-  $('pickText').innerHTML = PICK_HTML;
-  setPickPreview(pendingImage);
-}
-$('fileInput').addEventListener('change', e => {
-  const file = e.target.files[0];
-  if (file) handlePicked(file);
-});
-// Ctrl+V скриншота (на компьютере)
-document.addEventListener('paste', e => {
-  if (!$('editor').classList.contains('open')) return;
-  const file = [...((e.clipboardData && e.clipboardData.files) || [])].find(f => f.type.startsWith('image/'));
-  if (!file) return;
-  e.preventDefault();
-  handlePicked(file);
-});
-// Перетаскивание картинки (на компьютере)
-$('pick').addEventListener('dragover', e => e.preventDefault());
-$('pick').addEventListener('drop', e => {
-  e.preventDefault();
-  const file = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
-  if (file) handlePicked(file);
-});
-
-$('edSave').addEventListener('click', async () => {
-  const words = $('edWords').value.trim();
-  const sentence = $('edSentence').value.trim();
-  const old = editingId ? cards.find(c => c.id === editingId) : null;
-  const image = pendingImage || (old && old.image);
-  if (!image) { toast('Обери скриншот'); return; }
-  if (!words) { toast('Впиши слово і переклад'); return; }
-
-  const now = Date.now();
-  const card = old
-    ? { ...old, image, words, sentence, status: edStatus, cat: edCat, updated: now, dirty: true, img: pendingImage ? null : old.img }
-    : { id: newId(), created: now, updated: now, image, words, sentence, status: edStatus, cat: edCat, dirty: true, img: null };
-  if (!old) localStorage.setItem(LAST_CAT_KEY, edCat);
-
-  try {
-    await dbPut(card);
-  } catch (err) {
-    toast('Не вдалося зберегти: ' + err.message);
-    return;
-  }
-  upsertLocal(card);
-  if (!old && pool().includes(card)) {
-    deck.splice(Math.floor(Math.random() * (deck.length + 1)), 0, card.id); // в случайное место колоды
-  }
-  closeEditor();
-  afterLocalChange();
-  if (current && current.id === card.id) {
-    if (pool().includes(card)) showCard(card); else { current = null; nextCard(); }
-  } else if (!current) {
-    nextCard();
-  }
-  if (!old) toast(statusOf(card) === 'new' ? 'Додано в «Нові»' : 'Додано в рандомайзер');
-});
-
-$('edDelete').addEventListener('click', async () => {
-  if (!editingId) return;
-  if (!confirm('Видалити цю картку?')) return;
-  const id = editingId;
-  closeEditor();
-  await deleteCards([id]);
-  toast('Видалено');
-});
-
-/* =====================================================================
-   Словарь: список всех карточек
-   ===================================================================== */
-let thumbUrls = [];
-const libraryOpen = () => $('library').classList.contains('open');
-
-function renderLibrary() {
-  thumbUrls.forEach(u => URL.revokeObjectURL(u));
-  thumbUrls = [];
-  $('libTitle').textContent = `Словник (${cards.length})`;
-  const nNew = cards.filter(c => statusOf(c) === 'new').length;
-  $('moveAllNew').textContent = `Усі нові → у рандомайзер (${nNew})`;
-  $('moveAllNew').classList.toggle('hidden', !nNew);
-  renderCatList();
-  renderGridFilter();
-  const grid = $('grid');
-  grid.innerHTML = '';
-  visibleCards().sort(libSort).forEach(card => {
-    const url = URL.createObjectURL(card.image);
-    thumbUrls.push(url);
-    const btn = document.createElement('button');
-    btn.className = 'item';
-    btn.dataset.id = card.id;
-    const img = document.createElement('img');
-    img.src = url; img.loading = 'lazy'; img.alt = '';
-    const cap = document.createElement('div');
-    if (statusOf(card) === 'new') {
-      const b = document.createElement('span');
-      b.className = 'badge';
-      b.textContent = 'нова';
-      cap.append(b);
-    }
-    cap.append((card.words || '').split('\n')[0]);
-    const catLine = document.createElement('div');
-    catLine.className = 'cat';
-    catLine.textContent = catOf(card) || 'Без категорії';
-    const check = document.createElement('span');
-    check.className = 'check';
-    btn.append(img, cap, catLine, check);
-    // Долгое нажатие (1 с) — включает выделение и отмечает карточку
-    let pressTimer = null, longPressed = false;
-    const cancelPress = () => clearTimeout(pressTimer);
-    btn.addEventListener('pointerdown', () => {
-      longPressed = false;
-      cancelPress();
-      pressTimer = setTimeout(() => {
-        longPressed = true;
-        if (!selectMode) setSelectMode(true);
-        toggleSelected(card.id);
-        haptic();
-      }, 1000);
-    });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancelPress));
-    btn.addEventListener('contextmenu', e => e.preventDefault());
-    btn.addEventListener('click', () => {
-      if (longPressed) { longPressed = false; return; }
-      if (selectMode) toggleSelected(card.id);
-      else openSeq(card.id);
-    });
-    grid.append(btn);
-  });
-  // убрать из выделения карточки, которых больше нет
-  for (const id of [...selected]) if (!cards.some(c => c.id === id)) selected.delete(id);
-  refreshSelection();
-  renderBackupInfo();
-  renderSyncInfo();
+// Украинские окончания: plural(3, 'раз', 'рази', 'разів') → 'рази'
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return one;
+  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+  return many;
 }
 
 /* ---------- Лёгкая вибрация ----------
@@ -1518,7 +546,7 @@ function renderLibrary() {
    iPhone: Safari её не поддерживает, но даёт тактильный отклик при нажатии на тумблер
    (<input type="checkbox" switch>, iOS 18+). Незаметно «нажимаем» спрятанный тумблер. */
 function haptic() {
-  if (typeof navigator.vibrate === 'function') { navigator.vibrate(30); return; }
+  if (typeof navigator.vibrate === 'function') { try { navigator.vibrate(20); } catch {} return; }
   try {
     const label = document.createElement('label');
     label.setAttribute('aria-hidden', 'true');
@@ -1533,213 +561,983 @@ function haptic() {
   } catch {}
 }
 
-/* ---------- Просмотр по порядку: листать карточки и быстро ставить категорию ---------- */
-const libSort = (a, b) => b.created - a.created;   // порядок как в списке «☰»
-let vList = [], vIndex = 0, vUrl = null, vShownId = null, vShownImage = null;
-const viewerOpen = () => $('viewer').classList.contains('open');
+/* ---------- Даты: строки 'YYYY-MM-DD' по местному времени (их можно сравнивать как строки) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return dkey(d); };
+const todayKey = () => dkey(new Date());
+const wd = k => (parseKey(k).getDay() + 6) % 7;      // 0 = понеділок … 6 = неділя
+const weekStart = k => addDays(k, -wd(k));
+const monthStart = k => k.slice(0, 8) + '01';
+const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const MON = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'];
+const longDate = k => parseKey(k).toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDate = k => `${Number(k.slice(8))}.${k.slice(5, 7)}`;
+const minKey = (a, b) => (a < b ? a : b);
+const maxKey = (a, b) => (a > b ? a : b);
 
-function openViewer(id) {
-  vList = visibleCards().sort(libSort).map(c => c.id);
-  vIndex = Math.max(0, vList.indexOf(id));
-  vShownId = null;
-  $('viewer').classList.add('open');
-  renderViewer();
+/* =====================================================================
+   Запись изменений
+   ===================================================================== */
+// Сохранить записи. updated всегда растёт, даже если часы на устройстве «прыгнули» назад.
+async function save(list) {
+  const now = Date.now();
+  const rows = list.map(([k, r]) => {
+    const old = S[k].get(r.id);
+    const rec = { ...r, updated: Math.max(now, ((old && old.updated) || 0) + 1) };
+    S[k].set(rec.id, rec);
+    return [k, rec];
+  });
+  try { await dbPutMany(rows); }
+  catch (e) { toast('Не вдалося зберегти: ' + (e && e.message)); }
+  scheduleSync();
+  return rows.map(r => r[1]);
 }
-function closeViewer() {
-  $('viewer').classList.remove('open');
-  if (vUrl) URL.revokeObjectURL(vUrl);
-  vUrl = null; vShownId = null; vShownImage = null;
-  if (libraryOpen()) renderLibrary();
+const tomb = id => ({ id, deleted: true });
+
+/* =====================================================================
+   Привычки: расписание, отметки, серии
+   ===================================================================== */
+const BLACK = '#000000', GREEN = '#b5e48c';
+// Чёрная привычка после выполнения становится зелёной
+const doneCol = c => (c === BLACK ? GREEN : c);
+const COLORS = [BLACK, '#ff9eb5', '#ffb38a', '#ffd966', '#b5e48c', '#7ee0c3', '#8ecbff', '#b3a6ff', '#f0a6ff'];
+// Быстрый выбор эмодзи для привычки — по группам (порядок в сетке такой же)
+const EMOJIS = [
+  // вода, еда, напитки
+  '💧', '🚰', '🥤', '🍵', '☕', '🥛', '🍎', '🍌', '🍓', '🥑', '🥦', '🥕', '🥗', '🍳', '🥣', '🍽️', '🍬', '🍔', '🍺', '🍷',
+  // спорт и движение
+  '🏃', '🚶', '🏋️', '💪', '🤸', '🧘', '🚴', '🏊', '⚽', '🏀', '🎾', '🥊', '🧗', '🏓', '🛹', '👟',
+  // тело, здоровье, сон
+  '😴', '🛏️', '🌙', '☀️', '⏰', '💊', '🩺', '🦷', '🪥', '🧴', '🧼', '🚿', '🛁', '💆', '💅', '🪒', '🚭', '📵', '⚖️', '❤️',
+  // голова, учёба, языки
+  '🧠', '📚', '📖', '✍️', '📝', '📓', '🎓', '🗣️', '🌍', '🔤', '♟️', '🧩', '🙏', '🕯️', '😊', '💭',
+  // работа, деньги, планы
+  '💻', '⌨️', '💼', '📈', '📊', '💰', '💵', '🏦', '📧', '📞', '📅', '🎯', '✅', '⏳',
+  // дом и быт
+  '🧹', '🧺', '🧽', '🗑️', '🛒', '🔧', '🌱', '🪴', '🐶', '🐱', '🚗',
+  // хобби и отдых
+  '🎸', '🎹', '🎨', '📷', '🎮', '🎧', '🎬', '🧶', '✈️', '🏕️',
+  // люди
+  '👨‍👩‍👧', '💬', '🤝', '🎁', '💌',
+  // разное
+  '⭐', '🔥', '🏆', '⚡', '🍀', '🌈', '🎉', '💎'];
+
+const liveHabits = () => [...S.habits.values()].filter(h => !h.deleted)
+  .sort((a, b) => (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0));
+const tgt = h => Math.max(1, Number(h.target) || 1);
+const perWeek = h => Math.min(7, Math.max(1, Number(h.perWeek) || 1));
+const hStart = h => h.start || dkey(new Date(h.created || Date.now()));
+const mkey = (hid, d) => hid + '|' + d;
+const cnt = (h, d) => { const m = S.marks.get(mkey(h.id, d)); return m && !m.deleted ? (Number(m.n) || 0) : 0; };
+const frac = (h, d) => Math.min(1, cnt(h, d) / tgt(h));
+const isDone = (h, d) => cnt(h, d) >= tgt(h);
+
+// В этот день привычка «по расписанию»? (для «N раз в неделю» — любой день)
+function onSchedule(h, d) {
+  if (d < hStart(h)) return false;
+  if (h.sched === 'days') return (h.days || []).includes(wd(d));
+  return true;
 }
-function renderViewer() {
-  vList = vList.filter(id => cards.some(c => c.id === id));   // удалённые выкидываем
-  if (!vList.length) { closeViewer(); return; }
-  vIndex = Math.max(0, Math.min(vIndex, vList.length - 1));
-  const card = cards.find(c => c.id === vList[vIndex]);
-  if (vShownId !== card.id || vShownImage !== card.image) {
-    if (vUrl) URL.revokeObjectURL(vUrl);
-    vUrl = URL.createObjectURL(card.image);
-    $('vImg').src = vUrl;
-    vShownId = card.id;
-    vShownImage = card.image;
-    $('vReveal').classList.remove('open');
+// Сколько дней недели (с понедельника ws по день upto включительно) привычка выполнена
+function weekCount(h, ws, upto) {
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i);
+    if (upto && d > upto) break;
+    if (isDone(h, d)) n++;
   }
-  $('vWords').textContent = card.words || '';
-  $('vSentence').textContent = card.sentence || '';
-  $('vPos').textContent = `${vIndex + 1} / ${vList.length}`;
-  $('vPrev').disabled = vIndex === 0;
-  $('vNext').disabled = vIndex === vList.length - 1;
-  const box = $('vCats');
+  return n;
+}
+// Нужно ли делать привычку в этот день (для «N раз в неделю» — пока недельная цель не набрана)
+function isDue(h, d) {
+  if (!onSchedule(h, d)) return false;
+  if (h.sched !== 'weekly') return true;
+  const ws = weekStart(d);
+  const before = d === ws ? 0 : weekCount(h, ws, addDays(d, -1));
+  return before < perWeek(h) || cnt(h, d) > 0;
+}
+
+// Текущая серия. Сегодняшний день ещё «не сгорел»: если сегодня не отмечено — считаем со вчера.
+function streak(h, today = todayKey()) {
+  const start = hStart(h);
+  if (h.sched === 'weekly') {
+    const N = perWeek(h);
+    let ws = weekStart(today), s = 0;
+    if (weekCount(h, ws) < N) ws = addDays(ws, -7);
+    for (let i = 0; i < 600 && ws >= weekStart(start); i++, ws = addDays(ws, -7)) {
+      if (weekCount(h, ws) >= N) s++; else break;
+    }
+    return s;
+  }
+  let d = today, s = 0;
+  if (!isDone(h, d)) d = addDays(d, -1);
+  for (let i = 0; i < 4000 && d >= start; i++, d = addDays(d, -1)) {
+    if (!onSchedule(h, d)) continue;
+    if (isDone(h, d)) s++; else break;
+  }
+  return s;
+}
+// Самая длинная серия за всё время
+function bestStreak(h, today = todayKey()) {
+  const start = hStart(h);
+  let best = 0, run = 0;
+  if (h.sched === 'weekly') {
+    const N = perWeek(h);
+    for (let ws = weekStart(start), i = 0; ws <= today && i < 600; ws = addDays(ws, 7), i++) {
+      if (weekCount(h, ws) >= N) best = Math.max(best, ++run);
+      else if (ws !== weekStart(today)) run = 0;
+    }
+    return best;
+  }
+  for (let d = start, i = 0; d <= today && i < 4000; d = addDays(d, 1), i++) {
+    if (!onSchedule(h, d)) continue;
+    if (isDone(h, d)) best = Math.max(best, ++run);
+    else if (d !== today) run = 0;
+  }
+  return best;
+}
+// Процент выполнения за период [a, b]. null — если считать нечего.
+// Сегодня, пока не отмечено, не портит процент (день ещё не закончился).
+function habitPct(h, a, b, today = todayKey()) {
+  b = minKey(b, today);
+  a = maxKey(a, hStart(h));
+  if (a > b) return null;
+  let tot = 0, sc = 0;
+  if (h.sched === 'weekly') {
+    const N = perWeek(h), curWs = weekStart(today);
+    for (let ws = weekStart(a); ws <= b; ws = addDays(ws, 7)) {
+      let c = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(ws, i);
+        if (d >= a && d <= b && isDone(h, d)) c++;
+      }
+      if (ws === curWs && c < N) continue;
+      tot++; sc += Math.min(c, N) / N;
+    }
+  } else {
+    for (let d = a; d <= b; d = addDays(d, 1)) {
+      if (!onSchedule(h, d)) continue;
+      if (d === today && !isDone(h, d)) continue;
+      tot++; sc += frac(h, d);
+    }
+  }
+  return tot ? sc / tot : null;
+}
+// Насколько выполнен день по привычкам (0..1), null — в этот день ничего не было
+function dayScore(d) {
+  const due = liveHabits().filter(h => isDue(h, d));
+  if (!due.length) return null;
+  return due.reduce((s, h) => s + frac(h, d), 0) / due.length;
+}
+
+function schedText(h) {
+  if (h.sched === 'weekly') { const n = perWeek(h); return `${n} ${plural(n, 'раз', 'рази', 'разів')} на тиждень`; }
+  if (h.sched === 'days') {
+    const ds = [...(h.days || [])].sort();
+    const s = ds.join(',');
+    if (s === '0,1,2,3,4') return 'Будні';
+    if (s === '5,6') return 'Вихідні';
+    if (ds.length === 7) return 'Щодня';
+    return ds.map(i => WD[i]).join(', ') || '—';
+  }
+  return 'Щодня';
+}
+
+// times — моменты каждого нажатия (для «Історії»): +1 добавляет время, −1 убирает последнее
+async function setCount(h, d, n) {
+  const old = S.marks.get(mkey(h.id, d));
+  const oldN = old && !old.deleted ? (Number(old.n) || 0) : 0;
+  let times = old && Array.isArray(old.times) ? old.times.slice(0, oldN) : [];
+  if (n > oldN) { const now = Date.now(); for (let i = oldN; i < n; i++) times.push(now); }
+  else times = times.slice(0, n);
+  const list = [['marks', { id: mkey(h.id, d), h: h.id, d, n, times }]];
+  if (d < hStart(h)) list.push(['habits', { ...h, start: d }]);   // отметили день раньше старта — старт сдвигаем
+  await save(list);
+}
+
+/* =====================================================================
+   Задачи
+   Невыполненная задача из прошлого сама «переезжает» на сегодня (дату не переписываем —
+   так меньше лишних изменений для синхронизации). Выполненная остаётся в дне, когда её сделали.
+   ===================================================================== */
+const liveTasks = () => [...S.tasks.values()].filter(t => !t.deleted);
+function effDate(t, today = todayKey()) {
+  if (t.done) return t.doneOn || t.date;
+  return t.date < today ? today : t.date;
+}
+function tasksOn(d) {
+  return liveTasks().filter(t => effDate(t) === d).sort((a, b) => {
+    if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+    const at = a.time || '99', bt = b.time || '99';
+    if (at !== bt) return at < bt ? -1 : 1;
+    return (a.created || 0) - (b.created || 0);
+  });
+}
+
+/* =====================================================================
+   Навигация
+   ===================================================================== */
+let tab = 'today';
+let viewDay = todayKey();
+let lastToday = todayKey();
+
+function setTab(t) {
+  tab = t;
+  for (const [id, v] of [['tabToday', 'today'], ['tabHabits', 'habits'], ['tabStats', 'stats']]) $(id).classList.toggle('active', v === t);
+  $('vToday').classList.toggle('hidden', t !== 'today');
+  $('vHabits').classList.toggle('hidden', t !== 'habits');
+  $('vStats').classList.toggle('hidden', t !== 'stats');
+  $('main').scrollTop = 0;
+  render();
+}
+$('tabToday').addEventListener('click', () => { if (tab === 'today') goDay(todayKey()); else setTab('today'); });
+$('tabHabits').addEventListener('click', () => setTab('habits'));
+$('tabStats').addEventListener('click', () => setTab('stats'));
+
+function goDay(d) { viewDay = d; render(); }
+$('backToday').addEventListener('click', () => goDay(todayKey()));
+$('ttl').addEventListener('click', () => { if (tab === 'today' && viewDay !== todayKey()) goDay(todayKey()); });
+$('weekPrev').addEventListener('click', () => goDay(addDays(viewDay, -7)));
+$('weekNext').addEventListener('click', () => goDay(addDays(viewDay, 7)));
+// Свайп по полоске недели
+let wsx = 0, wsy = 0;
+$('weekWrap').addEventListener('touchstart', e => { wsx = e.touches[0].clientX; wsy = e.touches[0].clientY; }, { passive: true });
+$('weekWrap').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - wsx, dy = e.changedTouches[0].clientY - wsy;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goDay(addDays(viewDay, dx < 0 ? 7 : -7));
+}, { passive: true });
+
+function render() {
+  const today = todayKey();
+  if (tab === 'today') {
+    const off = Math.round((parseKey(viewDay) - parseKey(today)) / 864e5);
+    $('title').textContent = off === 0 ? 'Сьогодні' : off === -1 ? 'Вчора' : off === 1 ? 'Завтра'
+      : longDate(viewDay).split(',')[0].replace(/^./, c => c.toUpperCase());
+    $('subtitle').textContent = longDate(viewDay);
+    $('backToday').classList.toggle('hidden', off === 0);
+    $('ttl').classList.toggle('clickable', off !== 0);
+    renderToday();
+  } else {
+    $('backToday').classList.add('hidden');
+    $('ttl').classList.remove('clickable');
+    $('subtitle').textContent = '';
+    if (tab === 'habits') { $('title').textContent = 'Звички'; renderHabitList(); }
+    else { $('title').textContent = 'Статистика'; renderStats(); }
+  }
+  renderSyncInfo();
+}
+
+/* =====================================================================
+   Экран «Сьогодні»
+   ===================================================================== */
+const RING_C = 2 * Math.PI * 28;     // длина окружности кольца привычки
+const HERO_C = 2 * Math.PI * 42;     // длина окружности большого кольца
+let prevDayFull = null;              // для салюта, когда день выполнен полностью
+
+function renderWeek() {
+  const today = todayKey();
+  const ws = weekStart(viewDay);
+  const box = $('week');
   box.innerHTML = '';
-  const active = catOf(card);
-  for (const [key, label] of [...activeCatNames().map(n => [n, n]), ['', 'Без категорії']]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = (active === key ? '✓ ' : '') + label;
-    b.classList.toggle('active', active === key);
-    b.addEventListener('click', () => { if (active !== key) setCategory([card.id], key); });
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(ws, i);
+    const sc = d <= today ? dayScore(d) : null;
+    const b = el('button', {
+      class: 'day' + (d === today ? ' today' : '') + (d === viewDay ? ' sel' : '') + (d > today ? ' future' : ''),
+      onclick: () => goDay(d),
+    },
+      el('span', { class: 'wd', text: WD[i] }),
+      el('span', { class: 'dn', text: Number(d.slice(8)) }),
+      el('span', { class: 'bar' }, el('i', { style: `width:${Math.round((sc || 0) * 100)}%` })));
     box.append(b);
   }
 }
-function vGo(d) {
-  const n = vIndex + d;
-  if (n < 0 || n >= vList.length) return;
-  vIndex = n;
-  renderViewer();
+
+function dayProgress(d) {
+  const habits = liveHabits().filter(h => isDue(h, d));
+  const tasks = tasksOn(d);
+  const total = habits.length + tasks.length;
+  const sum = habits.reduce((s, h) => s + frac(h, d), 0) + tasks.filter(t => t.done).length;
+  const done = habits.filter(h => isDone(h, d)).length + tasks.filter(t => t.done).length;
+  return { p: total ? sum / total : 0, done, total };
 }
-$('vClose').addEventListener('click', closeViewer);
-$('vEdit').addEventListener('click', () => { if (vList.length) openEditor(vList[vIndex]); });
-$('vPrev').addEventListener('click', () => vGo(-1));
-$('vNext').addEventListener('click', () => vGo(1));
-// Свайп влево/вправо по кадру
-let vsx = 0, vsy = 0, vSwiped = false;
-$('vStage').addEventListener('touchstart', e => { const t = e.touches[0]; vsx = t.clientX; vsy = t.clientY; vSwiped = false; }, { passive: true });
-$('vStage').addEventListener('touchend', e => {
-  const t = e.changedTouches[0];
-  const dx = t.clientX - vsx, dy = t.clientY - vsy;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { vSwiped = true; vGo(dx < 0 ? 1 : -1); }
-}, { passive: true });
-$('vStage').addEventListener('click', () => {
-  if (vSwiped) { vSwiped = false; return; }
-  $('vReveal').classList.toggle('open');
+
+function renderHero() {
+  const { p, done, total } = dayProgress(viewDay);
+  $('heroArc').style.strokeDasharray = HERO_C;
+  $('heroArc').style.strokeDashoffset = HERO_C * (1 - p);
+  $('heroPct').textContent = total ? Math.round(p * 100) + '%' : '—';
+  $('heroMood').textContent = !total ? '✨' : p >= 1 ? '🎉' : p >= .66 ? '🔥' : p >= .33 ? '💪' : p > 0 ? '🌤️' : '🌱';
+  $('heroCnt').replaceChildren(String(done), el('span', { text: ` / ${total}` }));
+  const full = total > 0 && p >= 1;
+  $('hero').classList.toggle('full', full);
+  // Салют — только если день стал выполненным прямо сейчас (а не при открытии приложения)
+  if (full && prevDayFull === false && prevDayKey === viewDay) celebrate();
+  prevDayFull = full;
+  prevDayKey = viewDay;
+}
+let prevDayKey = null;
+
+/* ---------- Плитки привычек (обновляются на месте, чтобы кольца плавно заполнялись) ---------- */
+const tiles = new Map();
+
+function makeTile() {
+  const t = el('button', { class: 'tile' });
+  t.innerHTML = `<div class="ring"><svg viewBox="0 0 64 64"><circle class="fill" cx="32" cy="32" r="25"/>` +
+    `<circle class="trk" cx="32" cy="32" r="28"/><circle class="arc" cx="32" cy="32" r="28"/></svg>` +
+    `<span class="emo"></span></div><div class="nm"></div><div class="meta"></div><span class="mark"><i>✓</i></span>`;
+  const arc = t.querySelector('.arc');
+  arc.style.strokeDasharray = RING_C;
+  arc.style.strokeDashoffset = RING_C;
+  return t;
+}
+function fillTile(t, h, d, today = todayKey()) {
+  const n = cnt(h, d), T = tgt(h), f = Math.min(1, n / T);
+  const col = h.color || COLORS[0];
+  t.style.setProperty('--c', n >= T ? doneCol(col) : col);
+  t.classList.toggle('mono', col === BLACK && n < T);
+  t.querySelector('.arc').style.strokeDashoffset = RING_C * (1 - f);
+  t.querySelector('.emo').textContent = h.emoji || '⭐';
+  t.querySelector('.nm').textContent = h.name || '';
+  const meta = t.querySelector('.meta');
+  meta.innerHTML = '';
+  if (h.sched === 'weekly') {
+    const ws = weekStart(d);
+    meta.append(el('span', { text: `${weekCount(h, ws, minKey(addDays(ws, 6), today))}/${perWeek(h)} 🗓️` }));
+  } else if (T > 1) meta.append(el('span', { text: `${n}/${T}` }));
+  const s = streak(h, today);
+  if (s > 0) meta.append(el('span', { text: `🔥 ${s}` }));
+  t.classList.toggle('done', n >= T);
+  t.classList.toggle('rest', !isDue(h, d) && n === 0);
+  t.classList.toggle('locked', d > today);
+}
+
+function bindTile(t, h) {
+  let timer = null, long = false;
+  const cancel = () => clearTimeout(timer);
+  t.addEventListener('pointerdown', () => {
+    long = false; cancel();
+    // Удержание 1 с — открыть редактирование привычки
+    timer = setTimeout(() => { long = true; haptic(); openHabit(h.id); }, LONG_MS);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => t.addEventListener(ev, cancel));
+  t.addEventListener('contextmenu', e => e.preventDefault());
+  t.addEventListener('click', () => {
+    if (long) { long = false; return; }
+    const cur = S.habits.get(h.id);
+    if (!cur || cur.deleted || viewDay > todayKey()) return;
+    const n = cnt(cur, viewDay), T = tgt(cur);
+    haptic();
+    if (n >= T) {
+      if (T === 1) tapHabit(cur, 0, t);           // обычная галочка — второе нажатие снимает
+      else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
+    } else tapHabit(cur, n + 1, t);
+  });
+}
+
+// Удержание пальца на задаче/привычке ≥ 1 с — редактирование
+const LONG_MS = 1000;
+function bindLong(node, fn) {
+  let timer = null, long = false;
+  const cancel = () => clearTimeout(timer);
+  node.addEventListener('pointerdown', () => { long = false; cancel(); timer = setTimeout(() => { long = true; haptic(); fn(); }, LONG_MS); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => node.addEventListener(ev, cancel));
+  node.addEventListener('contextmenu', e => e.preventDefault());
+  // клик после удержания не должен ставить/снимать галочку
+  node.addEventListener('click', e => { if (long) { long = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+async function tapHabit(h, n, tileEl) {
+  const before = isDone(h, viewDay);
+  const p = setCount(h, viewDay, n);   // в памяти меняется сразу, запись на диск — следом
+  tileEl.classList.remove('pop'); void tileEl.offsetWidth; tileEl.classList.add('pop');
+  renderToday();
+  if (!before && n >= tgt(h)) {
+    const r = tileEl.querySelector('.ring').getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, [doneCol(h.color || COLORS[0]), '#ffffff', '#ffc83d'], 14, 70);
+  }
+  await p;
+}
+
+function renderHabitGrid() {
+  const grid = $('hgrid');
+  const today = todayKey();
+  // Показываем и дни до старта привычки — чтобы можно было отметить задним числом (старт тогда сдвинется)
+  const hs = liveHabits().filter(h => h.sched !== 'days' || (h.days || []).includes(wd(viewDay)) || cnt(h, viewDay) > 0);
+  const shown = new Set();
+  hs.forEach((h, i) => {
+    let t = tiles.get(h.id);
+    if (!t) { t = makeTile(); bindTile(t, h); tiles.set(h.id, t); }
+    fillTile(t, h, viewDay, today);
+    if (grid.children[i] !== t) grid.insertBefore(t, grid.children[i] || null);
+    shown.add(h.id);
+  });
+  for (const [id, t] of tiles) if (!shown.has(id)) { t.remove(); if (!S.habits.get(id) || S.habits.get(id).deleted) tiles.delete(id); }
+  let add = grid.querySelector('.tile.add');
+  if (!liveHabits().length) {
+    if (!add) grid.append(el('button', { class: 'tile add', 'aria-label': 'Нова звичка', text: '＋', onclick: () => openHabit() }));
+  } else if (add) add.remove();
+  const doneN = hs.filter(h => isDone(h, viewDay)).length;
+  $('hCount').textContent = hs.length ? `${doneN}/${hs.length}` : '';
+}
+
+/* ---------- Список задач ---------- */
+function renderTasks() {
+  const today = todayKey();
+  const list = tasksOn(viewDay);
+  const box = $('tlist');
+  box.innerHTML = '';
+  for (const t of list) {
+    const tags = [];
+    if (t.time) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
+    if (!t.done && t.date < today) tags.push(el('span', { class: 'tag late', text: 'з ' + shortDate(t.date) }));
+    const row = el('div', { class: 'task' + (t.done ? ' done' : '') },
+      el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано', onclick: e => toggleTask(t.id, row, e) }, el('i', { text: '✓' })),
+      el('button', { class: 'body', onclick: () => openTask(t.id) },
+        el('span', { class: 't', text: t.title }),
+        tags.length ? el('span', { class: 'tags' }, tags) : null));
+    bindLong(row, () => openTask(t.id));
+    box.append(row);
+  }
+  if (!list.length && viewDay < today) box.append(el('div', { class: 'empty-line', text: '· · ·' }));
+  const doneN = list.filter(t => t.done).length;
+  $('tCount').textContent = list.length ? `${doneN}/${list.length}` : '';
+  $('addRow').classList.toggle('hidden', viewDay < today);
+}
+
+let taskRerender = null;
+async function toggleTask(id, row, e) {
+  const t = S.tasks.get(id);
+  if (!t) return;
+  const done = !t.done;
+  haptic();
+  // Сначала анимация на месте, пересортировка — чуть позже
+  row.classList.toggle('done', done);
+  if (done) {
+    const r = row.querySelector('.chk i').getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, ['#ffc83d', '#ff9eb5', '#8ecbff'], 10, 50);
+  }
+  await save([['tasks', { ...t, done, doneOn: done ? viewDay : null, doneAt: done ? Date.now() : null }]]);
+  renderHero(); renderWeek(); renderLog();
+  clearTimeout(taskRerender);
+  taskRerender = setTimeout(() => { if (tab === 'today') renderTasks(); }, 450);
+}
+
+async function addTask() {
+  const title = $('newTask').value.trim().replace(/\s+/g, ' ');
+  if (!title) { $('newTask').focus(); return; }
+  const now = Date.now();
+  $('newTask').value = '';
+  await save([['tasks', { id: newId(), created: now, title, date: maxKey(viewDay, todayKey()), time: '', done: false, doneOn: null }]]);
+  haptic();
+  renderToday();
+}
+$('addTask').addEventListener('click', addTask);
+$('newTask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTask(); } });
+
+function renderToday() {
+  renderWeek();
+  renderHabitGrid();
+  renderTasks();
+  renderHero();
+  renderLog();
+}
+
+/* ---------- История дня: что и во сколько выполнено ----------
+   Берётся из уже сохранённых данных, поэтому видна за любой прошлый день.
+   Отметки, сделанные до появления этой функции, показываются по времени последнего изменения. */
+function dayLog(d) {
+  const out = [];
+  for (const m of S.marks.values()) {
+    if (m.deleted || m.d !== d || !(m.n > 0)) continue;
+    const h = S.habits.get(m.h);
+    if (!h || h.deleted) continue;
+    const T = tgt(h);
+    const times = Array.isArray(m.times) && m.times.length ? m.times.slice(0, m.n) : null;
+    if (times) times.forEach((t, i) => out.push({ t, h, x: T > 1 ? `${i + 1}/${T}` : '' }));
+    else out.push({ t: m.updated || 0, h, x: T > 1 ? `${m.n}/${T}` : '' });
+  }
+  for (const t of liveTasks()) {
+    if (!t.done || (t.doneOn || t.date) !== d) continue;
+    out.push({ t: t.doneAt || t.updated || 0, task: t });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+let logShown = { day: null, keys: new Set() };   // что уже было на экране — чтобы анимировать только новые строки
+function renderLog() {
+  const list = dayLog(viewDay);
+  $('logBox').classList.toggle('hidden', !list.length);
+  $('logCount').textContent = list.length || '';
+  const box = $('log');
+  box.innerHTML = '';
+  const sameDay = logShown.day === viewDay;
+  const keys = new Set();
+  for (const e of list) {
+    const key = (e.task ? 't' + e.task.id : 'h' + e.h.id + e.x) + '|' + e.t;
+    keys.add(key);
+    const fresh = sameDay && !logShown.keys.has(key);
+    const dt = new Date(e.t);
+    const tm = el('span', { class: 'tm', text: e.t ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}` : '—' });
+    // Отметили задним числом (в другой день) — показываем и дату нажатия
+    if (e.t && dkey(dt) !== viewDay) tm.append(el('small', { text: shortDate(dkey(dt)) }));
+    const cls = 'e' + (fresh ? ' new' : '');
+    if (e.task) {
+      box.append(el('div', { class: cls, style: '--c:#ffc83d' }, tm, el('span', { class: 'em', text: '✅' }), el('span', { class: 'nm', text: e.task.title })));
+    } else {
+      box.append(el('div', { class: cls, style: `--c:${doneCol(e.h.color)}` }, tm, el('span', { class: 'em', text: e.h.emoji || '⭐' }),
+        el('span', { class: 'nm', text: e.h.name }), e.x ? el('span', { class: 'x', text: e.x }) : null));
+    }
+  }
+  logShown = { day: viewDay, keys };
+}
+
+/* =====================================================================
+   Лист задачи
+   ===================================================================== */
+let editTaskId = null;
+function openTask(id) {
+  const t = S.tasks.get(id);
+  if (!t) return;
+  editTaskId = id;
+  $('tsTitle').value = t.title || '';
+  $('tsDate').value = t.done ? (t.doneOn || t.date) : t.date;
+  $('tsTime').value = t.time || '';
+  $('taskSheet').classList.add('open');
+}
+const closeTask = () => { $('taskSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); };
+$('tsCancel').addEventListener('click', closeTask);
+$('tsToday').addEventListener('click', () => { $('tsDate').value = todayKey(); });
+$('tsTomorrow').addEventListener('click', () => { $('tsDate').value = addDays(todayKey(), 1); });
+$('tsNoTime').addEventListener('click', () => { $('tsTime').value = ''; });
+$('tsSave').addEventListener('click', async () => {
+  const t = S.tasks.get(editTaskId);
+  if (!t) return closeTask();
+  const title = $('tsTitle').value.trim().replace(/\s+/g, ' ');
+  if (!title) { toast('Впиши, що треба зробити'); return; }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test($('tsDate').value) ? $('tsDate').value : t.date;
+  const time = /^\d{2}:\d{2}/.test($('tsTime').value) ? $('tsTime').value.slice(0, 5) : '';
+  const upd = { ...t, title, time };
+  if (t.done) upd.doneOn = date; else upd.date = date;
+  await save([['tasks', upd]]);
+  closeTask();
+  render();
+});
+$('tsDelete').addEventListener('click', async () => {
+  if (!editTaskId) return;
+  await save([['tasks', tomb(editTaskId)]]);
+  closeTask();
+  render();
+  toast('Задачу видалено');
 });
 
-// Какие карточки показывать в списке (выпадающий список над карточками)
-let gridFilter = '*';
-const visibleCards = () => cards.filter(c => gridFilter === '*' || catOf(c) === gridFilter);
-function renderGridFilter() {
-  const s = $('gridFilter');
-  const opts = [['*', 'Усі категорії'], ['', 'Без категорії'], ...activeCatNames().map(n => [n, n])];
-  if (!opts.some(o => o[0] === gridFilter)) gridFilter = '*';
-  s.innerHTML = '';
-  for (const [v, l] of opts) {
-    const o = document.createElement('option');
-    o.value = v;
-    o.textContent = l;
-    s.append(o);
+/* =====================================================================
+   Экран «Звички» и лист привычки
+   ===================================================================== */
+// Вкладка «Звички»: большие квадраты по два в ряд. Кольцо — прогресс за сегодня, нажатие — настройки привычки.
+function renderHabitList() {
+  const box = $('hlist');
+  box.innerHTML = '';
+  const today = todayKey();
+  for (const h of liveHabits()) {
+    const t = makeTile();
+    fillTile(t, h, today, today);
+    t.classList.remove('rest', 'locked');
+    const meta = t.querySelector('.meta');
+    meta.innerHTML = '';
+    meta.append(el('span', { text: schedText(h) + (tgt(h) > 1 ? ` · ×${tgt(h)}` : '') }));
+    t.setAttribute('aria-label', 'Налаштувати: ' + h.name);
+    t.addEventListener('click', () => openHabit(h.id));
+    box.append(t);
   }
-  s.value = gridFilter;
+  renderBackupInfo();
+  $('ver').textContent = `Day 1 · ${VERSION}`;
 }
-$('gridFilter').addEventListener('change', () => {
-  gridFilter = $('gridFilter').value;
-  selected.clear();
-  renderLibrary();
+
+let ed = null;            // черновик привычки
+let editHabitId = null;
+
+function openHabit(id = null) {
+  const h = id ? S.habits.get(id) : null;
+  editHabitId = id;
+  const usedE = new Set(liveHabits().map(x => x.emoji));
+  ed = h ? { ...h, days: [...(h.days || [])] }
+    : { name: '', emoji: EMOJIS.find(e => !usedE.has(e)) || '⭐', color: BLACK, target: 1, sched: 'daily', days: [0, 1, 2, 3, 4], perWeek: 3 };
+  if (!ed.days.length) ed.days = [0, 1, 2, 3, 4];
+  $('hsTitle').textContent = h ? 'Звичка' : 'Нова звичка';
+  $('hsName').value = ed.name || '';
+  $('hsEmojiIn').value = '';
+  $('hsDelete').classList.toggle('hidden', !h);
+  renderHabitForm();
+  $('habitSheet').classList.add('open');
+  $('habitSheet').querySelector('.sheet-body').scrollTop = 0;
+}
+const closeHabit = () => { $('habitSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); };
+
+function renderHabitForm() {
+  // Превью плитки
+  const pv = $('hsPreview');
+  pv.innerHTML = '';
+  const t = makeTile();
+  t.style.setProperty('--c', ed.color);
+  t.classList.toggle('mono', ed.color === BLACK);
+  t.querySelector('.emo').textContent = ed.emoji || '⭐';
+  t.querySelector('.nm').textContent = ed.name || '…';
+  t.querySelector('.arc').style.strokeDashoffset = RING_C * (1 - 1 / Math.max(2, tgt(ed)));
+  t.querySelector('.meta').textContent = tgt(ed) > 1 ? `1/${tgt(ed)}` : '🔥 1';
+  pv.append(t);
+
+  const em = $('hsEmojis');
+  em.innerHTML = '';
+  for (const e of EMOJIS) em.append(el('button', { class: e === ed.emoji ? 'active' : '', text: e, onclick: () => { ed.emoji = e; renderHabitForm(); } }));
+
+  const cs = $('hsColors');
+  cs.innerHTML = '';
+  for (const c of COLORS) cs.append(el('button', { class: (c === ed.color ? 'active' : '') + (c === BLACK ? ' blk' : ''), style: `--c:${c}`, 'aria-label': 'Колір', onclick: () => { ed.color = c; renderHabitForm(); } }));
+
+  $('tgVal').textContent = tgt(ed);
+  $('tgUnit').textContent = plural(tgt(ed), 'раз', 'рази', 'разів');
+  for (const [id, v] of [['scDaily', 'daily'], ['scDays', 'days'], ['scWeekly', 'weekly']]) $(id).classList.toggle('active', ed.sched === v);
+
+  const ds = $('hsDays');
+  ds.innerHTML = '';
+  WD.forEach((name, i) => ds.append(el('button', {
+    class: ed.days.includes(i) ? 'active' : '', text: name,
+    onclick: () => {
+      ed.days = ed.days.includes(i) ? ed.days.filter(x => x !== i) : [...ed.days, i].sort();
+      renderHabitForm();
+    },
+  })));
+  ds.classList.toggle('hidden', ed.sched !== 'days');
+  $('hsWeekly').classList.toggle('hidden', ed.sched !== 'weekly');
+  $('pwVal').textContent = perWeek(ed);
+  $('pwUnit').textContent = plural(perWeek(ed), 'раз', 'рази', 'разів') + ' на тиждень';
+}
+$('hsName').addEventListener('input', () => { ed.name = $('hsName').value; const n = $('hsPreview').querySelector('.nm'); if (n) n.textContent = ed.name || '…'; });
+$('hsEmojiIn').addEventListener('input', () => {
+  const g = firstGrapheme($('hsEmojiIn').value);
+  if (g) { ed.emoji = g; renderHabitForm(); }
 });
+function firstGrapheme(s) {
+  s = (s || '').trim();
+  if (!s) return '';
+  if (window.Intl && Intl.Segmenter) {
+    const it = new Intl.Segmenter().segment(s)[Symbol.iterator]().next();
+    return it.value ? it.value.segment : s;
+  }
+  return [...s].slice(0, 2).join('');
+}
+$('tgMinus').addEventListener('click', () => { ed.target = Math.max(1, tgt(ed) - 1); renderHabitForm(); });
+$('tgPlus').addEventListener('click', () => { ed.target = Math.min(50, tgt(ed) + 1); renderHabitForm(); });
+$('pwMinus').addEventListener('click', () => { ed.perWeek = Math.max(1, perWeek(ed) - 1); renderHabitForm(); });
+$('pwPlus').addEventListener('click', () => { ed.perWeek = Math.min(6, perWeek(ed) + 1); renderHabitForm(); });
+$('scDaily').addEventListener('click', () => { ed.sched = 'daily'; renderHabitForm(); });
+$('scDays').addEventListener('click', () => { ed.sched = 'days'; renderHabitForm(); });
+$('scWeekly').addEventListener('click', () => { ed.sched = 'weekly'; renderHabitForm(); });
+$('hsCancel').addEventListener('click', closeHabit);
+
+$('hsSave').addEventListener('click', async () => {
+  const name = $('hsName').value.trim().replace(/\s+/g, ' ');
+  if (!name) { toast('Впиши назву'); $('hsName').focus(); return; }
+  if (ed.sched === 'days' && !ed.days.length) { toast('Обери хоча б один день'); return; }
+  const now = Date.now();
+  const base = editHabitId ? S.habits.get(editHabitId) : { id: newId(), created: now, start: todayKey(), order: now };
+  await save([['habits', {
+    ...base, name, emoji: ed.emoji || '⭐', color: ed.color, target: tgt(ed),
+    sched: ed.sched, days: [...ed.days].sort(), perWeek: perWeek(ed),
+  }]]);
+  closeHabit();
+  haptic();
+  render();
+  toast(editHabitId ? 'Збережено' : 'Звичку додано ✨');
+});
+$('hsDelete').addEventListener('click', async () => {
+  const h = S.habits.get(editHabitId);
+  if (!h) return;
+  if (!confirm(`Видалити звичку «${h.name}»? Її історія теж зникне зі статистики.`)) return;
+  await save([['habits', tomb(h.id)]]);
+  closeHabit();
+  render();
+  toast('Звичку видалено');
+});
+$('newHabit').addEventListener('click', () => openHabit());
 
 function setDevOpen(on) {
   $('devBox').classList.toggle('hidden', !on);
   $('devToggle').textContent = on ? '⚙ Налаштування розробника ▾' : '⚙ Налаштування розробника ▸';
+  if (on) fillSyncForm();
 }
 $('devToggle').addEventListener('click', () => setDevOpen($('devBox').classList.contains('hidden')));
 
-/* ---------- Открыть / закрыть «☰» ----------
-   Открыть: кнопка ☰ или свайп влево по кадру. Закрыть: свайп вправо (на компьютере — Esc).
-   Кнопка «Зберегти» справа сверху появляется, только если в настройках что-то поменяли.
-   (Все изменения и так сохраняются сразу — кнопка просто закрывает настройки.) */
-let libChanged = false;
-function markLibChanged() {
-  if ((!libraryOpen() && !seq) || libChanged) return;
-  libChanged = true;
-  $('libClose').style.visibility = 'visible';
-}
-function openLibrary() {
-  if (libraryOpen()) return;
-  $('saveExport').classList.add('hidden');
-  fillSyncForm();
-  renderLibrary();
-  libChanged = false;
-  $('libClose').style.visibility = 'hidden';
-  $('library').classList.add('open');
-}
-function closeLibrary() {
-  if (!libraryOpen()) return;
-  setSelectMode(false);
-  $('library').classList.remove('open');
-  thumbUrls.forEach(u => URL.revokeObjectURL(u));
-  thumbUrls = [];
-  libChanged = false;
-}
-$('openLibrary').addEventListener('click', openLibrary);
-$('libClose').addEventListener('click', closeLibrary);
+/* =====================================================================
+   Статистика
+   ===================================================================== */
+const HEAT_WEEKS = 18;
+const pctText = v => (v == null ? '—' : Math.round(v * 100) + '%');
+const avg = arr => { const v = arr.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
-// Свайп вправо в «☰» — закрыть: обрабатывается общим обработчиком жестов (handleGesture)
-$('moveAllNew').addEventListener('click', async () => {
-  const ids = cards.filter(c => statusOf(c) === 'new').map(c => c.id);
-  if (!ids.length) return;
-  if (!confirm(`Перенести всі нові картки (${ids.length}) у рандомайзер?`)) return;
-  const n = await setStatus(ids, 'main');
-  toast(`Перенесено в рандомайзер: ${n}`);
-});
+function renderStats() {
+  const box = $('vStats');
+  box.innerHTML = '';
+  const today = todayKey();
+  const hs = liveHabits();
+  const wsT = weekStart(today), msT = monthStart(today);
 
-/* ---------- Режим выделения: отметить несколько карточек и удалить разом ---------- */
-let selectMode = false;
-const selected = new Set();
+  // Плашки: сегодня / неделя / месяц (по привычкам)
+  const tasksDoneIn = (a, b) => liveTasks().filter(t => t.done && (t.doneOn || t.date) >= a && (t.doneOn || t.date) <= b).length;
+  const stat = (v, l) => el('div', { class: 'stat' }, el('div', { class: 'v', text: v }), el('div', { class: 'l', text: l }));
+  box.append(el('h2', { class: 'sec', style: 'margin-top:8px', text: 'Звички' }));
+  box.append(el('div', { class: 'tiles3' },
+    stat(pctText(dayScore(today)), 'сьогодні'),
+    stat(pctText(avg(hs.map(h => habitPct(h, wsT, today)))), 'тиждень'),
+    stat(pctText(avg(hs.map(h => habitPct(h, msT, today)))), 'місяць')));
+  box.append(el('h2', { class: 'sec', text: 'Виконані задачі' }));
+  box.append(el('div', { class: 'tiles3' },
+    stat(tasksDoneIn(today, today), 'сьогодні'),
+    stat(tasksDoneIn(wsT, today), 'тиждень'),
+    stat(tasksDoneIn(msT, today), 'місяць')));
 
-function setSelectMode(on) {
-  selectMode = on;
-  selected.clear();
-  // Кнопки «Вибрати» нет: выделение включается долгим нажатием. «Скасувати» видна только во время выделения.
-  $('libSelect').style.visibility = on ? 'visible' : 'hidden';
-  $('selBar').classList.toggle('hidden', !on);
-  refreshSelection();
-}
-function toggleSelected(id) {
-  if (selected.has(id)) selected.delete(id); else selected.add(id);
-  refreshSelection();
-}
-function refreshSelection() {
-  $('grid').classList.toggle('selecting', selectMode);
-  for (const el of $('grid').children) {
-    const on = selected.has(el.dataset.id);
-    el.classList.toggle('selected', on);
-    el.querySelector('.check').textContent = on ? '✓' : '';
+  if (!hs.length) {
+    box.append(el('button', { class: 'btn-wide accent', style: 'margin-top:18px', text: '＋ Нова звичка', onclick: () => openHabit() }));
+    return;
   }
-  $('selDelete').textContent = `Видалити (${selected.size})`;
-  $('selDelete').disabled = selected.size === 0;
-  $('selCat').disabled = selected.size === 0;
-  const vis = visibleCards();
-  $('selAll').textContent = vis.length && vis.every(c => selected.has(c.id)) ? 'Зняти' : 'Усі';
-  $('gridTitle').textContent = selectMode
-    ? `Вибрано: ${selected.size}`
-    : (vis.length ? `Карток: ${vis.length}` : 'Карток немає');
+
+  // Столбики: последние 14 дней, % привычек
+  box.append(el('h2', { class: 'sec', text: 'Останні 14 днів' }));
+  const chart = el('div', { class: 'chart' });
+  const bars = el('div', { class: 'bars' }), labels = el('div', { class: 'blabels' });
+  for (let i = 13; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const v = dayScore(d);
+    const b = el('div', { class: 'b' + (v == null ? ' none' : ''), role: 'img', 'aria-label': `${shortDate(d)}: ${pctText(v)}` },
+      el('i', { style: `height:${v == null ? 0 : Math.max(2, Math.round(v * 100))}%` }));
+    b.addEventListener('click', () => showTip(chart, b, `${WD[wd(d)]} ${shortDate(d)} · ${pctText(v)}`));
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(chart, b, `${WD[wd(d)]} ${shortDate(d)} · ${pctText(v)}`); });
+    b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+    bars.append(b);
+    labels.append(el('span', { class: d === today ? 'today' : '', text: WD[wd(d)].slice(0, 2) }));
+  }
+  chart.append(bars, labels);
+  box.append(chart);
+
+  // Карточка на каждую привычку + переключатель «4 місяці / Рік»
+  box.append(el('h2', { class: 'sec', text: 'Звички' }));
+  const thisYear = Number(today.slice(0, 4));
+  const firstYear = Math.min(thisYear, ...hs.map(h => Number(hStart(h).slice(0, 4))));
+  statsYear = Math.min(thisYear, Math.max(firstYear, statsYear || thisYear));
+  const seg = el('div', { class: 'seg' },
+    el('button', { class: statsRange === 'months' ? 'active' : '', text: '4 місяці', onclick: () => setStatsRange('months') }),
+    el('button', { class: statsRange === 'year' ? 'active' : '', text: 'Рік', onclick: () => setStatsRange('year') }));
+  const ctl = el('div', { class: 'range-ctl' }, seg);
+  if (statsRange === 'year') {
+    ctl.append(el('div', { class: 'ynav' },
+      el('button', { 'aria-label': 'Попередній рік', text: '‹', disabled: statsYear <= firstYear, onclick: () => { statsYear--; renderStats(); } }),
+      el('b', { text: statsYear }),
+      el('button', { 'aria-label': 'Наступний рік', text: '›', disabled: statsYear >= thisYear, onclick: () => { statsYear++; renderStats(); } })));
+  }
+  box.append(ctl);
+  for (const h of hs) box.append(habitCard(h, today));
 }
 
-$('libSelect').addEventListener('click', () => setSelectMode(!selectMode));
-// Нажатие на пустой фон «☰» во время выделения — выйти из режима выбора
-$('library').addEventListener('click', e => {
-  if (!selectMode) return;
-  if (e.target.closest('.item, .selbar, button, input, label, select, a, textarea')) return;
-  setSelectMode(false);
-});
-// «Все» выделяет только карточки, видимые сейчас в списке (с учётом выбранной категории)
-$('selAll').addEventListener('click', () => {
-  const vis = visibleCards();
-  if (vis.every(c => selected.has(c.id))) vis.forEach(c => selected.delete(c.id));
-  else vis.forEach(c => selected.add(c.id));
-  refreshSelection();
-});
-$('selCat').addEventListener('click', () => { if (selected.size) openCatModal(); });
-$('selDelete').addEventListener('click', async () => {
-  const ids = [...selected];
-  if (!ids.length) return;
-  if (!confirm(`Видалити вибрані картки: ${ids.length} шт.? Повернути їх можна буде лише з бекапу.`)) return;
-  try {
-    setSelectMode(false);
-    await deleteCards(ids);
-    toast(`Видалено карток: ${ids.length}`);
-  } catch (err) {
-    toast('Не вдалося видалити: ' + err.message);
+let statsRange = localStorage.getItem('denok-stats-range') === 'year' ? 'year' : 'months';
+let statsYear = null;
+function setStatsRange(r) {
+  statsRange = r;
+  localStorage.setItem('denok-stats-range', r);
+  const y = $('main').scrollTop;
+  renderStats();
+  $('main').scrollTop = y;
+}
+
+// Одна клеточка тепловой карты
+function heatCell(h, d, today, card, pos) {
+  const on = h.sched === 'weekly' ? d >= hStart(h) : onSchedule(h, d);
+  const f = frac(h, d);
+  const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: pos });
+  if (f > 0) cell.style.background = `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
+  const label = `${WD[wd(d)]} ${shortDate(d)} · ${cnt(h, d)}/${tgt(h)}`;
+  cell.addEventListener('click', () => showTip(card, cell, label));
+  cell.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(card, cell, label); });
+  cell.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+  return cell;
+}
+
+// Год: строки — месяцы, клеточки — дни 1…31
+function yearHeat(h, today, card) {
+  const y = statsYear;
+  const heat = el('div', { class: 'heat year', style: 'grid-template-columns:22px repeat(31,1fr)' });
+  let doneDays = 0;
+  for (let m = 0; m < 12; m++) {
+    heat.append(el('span', { class: 'ml', style: `grid-column:1;grid-row:${m + 1}`, text: MON[m] }));
+    const days = new Date(y, m + 1, 0).getDate();
+    for (let i = 1; i <= days; i++) {
+      const d = `${y}-${pad(m + 1)}-${pad(i)}`;
+      const pos = `grid-column:${i + 1};grid-row:${m + 1}`;
+      if (d > today) { heat.append(el('i', { class: 'off future', style: pos })); continue; }
+      if (isDone(h, d)) doneDays++;
+      heat.append(heatCell(h, d, today, card, pos));
+    }
   }
-});
+  return { heat, doneDays };
+}
+
+function habitCard(h, today) {
+  const unit = h.sched === 'weekly' ? 'тиж.' : 'дн.';
+  const card = el('div', { class: 'hcard', style: `--c:${doneCol(h.color)}` },
+    el('div', { class: 'hd' }, el('span', { class: 'badge', text: h.emoji || '⭐' }), el('b', { text: h.name }),
+      el('small', { style: 'color:var(--muted);font-size:12px', text: schedText(h) })),
+    el('div', { class: 'nums' },
+      el('div', {}, el('b', { text: '🔥 ' + streak(h, today) }), el('small', { text: 'серія, ' + unit })),
+      el('div', {}, el('b', { text: '🏆 ' + bestStreak(h, today) }), el('small', { text: 'рекорд' })),
+      el('div', {}, el('b', { text: pctText(habitPct(h, weekStart(today), today)) }), el('small', { text: 'тиждень' })),
+      el('div', {}, el('b', { text: pctText(habitPct(h, monthStart(today), today)) }), el('small', { text: 'місяць' }))));
+
+  if (statsRange === 'year') {
+    const { heat, doneDays } = yearHeat(h, today, card);
+    card.append(heat, heatLegend(h, `${statsYear}: виконано ${doneDays} ${plural(doneDays, 'день', 'дні', 'днів')}`));
+    return card;
+  }
+
+  // Тепловая карта: колонки — недели, строки — дни (пн…нд). Насыщенность цвета = сколько выполнено.
+  const heat = el('div', { class: 'heat', style: `grid-template-columns:repeat(${HEAT_WEEKS},1fr);grid-template-rows:12px repeat(7,auto)` });
+  const first = addDays(weekStart(today), -7 * (HEAT_WEEKS - 1));
+  for (let w = 0; w < HEAT_WEEKS; w++) {
+    const ws = addDays(first, 7 * w);
+    // Подпись месяца — над неделей, в которой он начинается
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(ws, i);
+      if (d.endsWith('-01') && w < HEAT_WEEKS - 1) {
+        heat.append(el('span', { class: 'ml', style: `grid-column:${w + 1} / span 3;grid-row:1`, text: MON[Number(d.slice(5, 7)) - 1] }));
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(ws, i);
+      if (d > today) continue;
+      heat.append(heatCell(h, d, today, card, `grid-column:${w + 1};grid-row:${i + 2}`));
+    }
+  }
+  card.append(heat, heatLegend(h, ''));
+  return card;
+}
+
+// Подпись под картой: итог слева, шкала цвета справа
+function heatLegend(h, summary) {
+  const lg = el('div', { class: 'heat-legend' });
+  lg.append(el('span', { class: 'sum', text: summary }), '0 ');
+  for (const p of [0, .4, .7, 1]) {
+    const s = el('i');
+    s.style.background = p ? `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * p)}%, var(--panel2))` : 'var(--panel2)';
+    lg.append(s);
+  }
+  lg.append(' ' + tgt(h));
+  return lg;
+}
+
+let tipEl = null, tipTimer = null;
+function showTip(container, target, text) {
+  hideTip();
+  const cr = container.getBoundingClientRect(), tr = target.getBoundingClientRect();
+  tipEl = el('div', { class: 'tip', text });
+  container.append(tipEl);
+  const x = Math.min(Math.max(tr.left + tr.width / 2 - cr.left, 60), cr.width - 60);
+  tipEl.style.left = x + 'px';
+  tipEl.style.top = (tr.top - cr.top - 6) + 'px';
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(hideTip, 2200);
+}
+function hideTip() { if (tipEl) { tipEl.remove(); tipEl = null; } }
+$('main').addEventListener('scroll', hideTip, { passive: true });
+
+/* =====================================================================
+   Конфетти
+   ===================================================================== */
+function burst(x, y, colors, n = 12, dist = 60) {
+  if (reducedMotion()) return;
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * .5;
+    const r = dist * (.6 + Math.random() * .6);
+    const s = el('span', { class: 'spark' + (Math.random() < .4 ? ' sq' : '') });
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.background = colors[i % colors.length];
+    s.style.setProperty('--dx', Math.cos(a) * r + 'px');
+    s.style.setProperty('--dy', Math.sin(a) * r + 'px');
+    s.style.setProperty('--r', Math.round(Math.random() * 360) + 'deg');
+    document.body.append(s);
+    setTimeout(() => s.remove(), 800);
+  }
+}
+function celebrate() {
+  const r = $('hero').getBoundingClientRect();
+  const cols = [...COLORS.filter(c => c !== BLACK), '#ffffff'];
+  burst(r.left + 66, r.top + r.height / 2, cols, 26, 130);
+  setTimeout(() => burst(r.left + r.width * .7, r.top + r.height / 2, cols, 18, 110), 160);
+  haptic();
+  setTimeout(haptic, 120);
+}
+
+/* =====================================================================
+   Слияние данных (общее для синхронизации и импорта бэкапа)
+   ===================================================================== */
+// Каноничная строка записи — чтобы одинаковые записи всегда сравнивались одинаково
+const canon = r => JSON.stringify(r, Object.keys(r).sort());
+// Запись a «новее» записи b?
+function newer(a, b) {
+  const au = Number(a.updated) || 0, bu = Number(b.updated) || 0;
+  if (au !== bu) return au > bu;
+  return canon(a) > canon(b);
+}
+function validRec(kind, r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id) return false;
+  if (r.deleted) return true;
+  if (kind === 'habits') return typeof r.name === 'string';
+  if (kind === 'tasks') return typeof r.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '');
+  if (kind === 'marks') return typeof r.h === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d || '');
+  return false;
+}
+// Берёт из data всё, что новее, чем у нас. Возвращает, сколько записей изменилось.
+async function mergeIn(data) {
+  const rows = [];
+  for (const k of KINDS) {
+    const src = data && data[k];
+    if (!src || typeof src !== 'object') continue;
+    for (const r of Object.values(src)) {
+      if (!validRec(k, r)) continue;
+      const l = S[k].get(r.id);
+      if (!l || newer(r, l)) { S[k].set(r.id, r); rows.push([k, r]); }
+    }
+  }
+  await dbPutMany(rows);
+  return rows.length;
+}
+// Есть ли у нас что-то, чего нет (или что старее) в data
+function needPush(data) {
+  for (const k of KINDS) {
+    const src = (data && data[k]) || {};
+    for (const l of S[k].values()) { const r = src[l.id]; if (!r || newer(l, r)) return true; }
+  }
+  return false;
+}
+function snapshot() {
+  const out = { app: APP, version: 1, savedAt: new Date().toISOString() };
+  for (const k of KINDS) {
+    out[k] = {};
+    for (const [id, r] of [...S[k]].sort((a, b) => (a[0] < b[0] ? -1 : 1))) out[k][id] = r;
+  }
+  return out;
+}
 
 /* =====================================================================
    Синхронизация через закрытый репозиторий GitHub
-   В репозитории: cards.json (тексты) + папка images/ (скриншоты как есть).
-   Ключ доступа хранится только на этом устройстве (localStorage).
+   В репозитории один файл data.json. Ключ доступа хранится только на этом устройстве.
+   Защита от конфликтов: читаем файл → сливаем по записям → записываем, указав версию (sha),
+   которую читали. Если другое устройство успело записать раньше, GitHub откажет (409) —
+   тогда читаем заново, снова сливаем и пробуем ещё раз. Так ничьи отметки не теряются.
    ===================================================================== */
-const SYNC_KEY = 'kadry-sync';
-const LAST_SYNC_KEY = 'kadry-last-sync';
-const CHUNK = 40;                 // сколько картинок отправлять за один заход (лимиты GitHub)
+const SYNC_KEY = 'denok-sync';
+const LAST_SYNC_KEY = 'denok-last-sync';
 let syncState = 'idle', syncMsg = '', syncPublicWarn = false;
 let syncing = false, syncAgain = false, syncTimer = null;
 
@@ -1749,7 +1547,6 @@ function syncCfg() {
     return c && c.repo && c.token ? c : null;
   } catch { return null; }
 }
-
 async function gh(path, { method = 'GET', body, accept } = {}) {
   const cfg = syncCfg();
   const headers = { Authorization: 'Bearer ' + cfg.token, Accept: accept || 'application/vnd.github+json' };
@@ -1776,186 +1573,57 @@ async function ghCheck(res) {
   e.status = res.status;
   throw e;
 }
-async function ghJson(path, opts) {
-  const r = await ghCheck(await gh(path, opts));
-  return r.json();
+async function ghJson(path, opts) { return (await ghCheck(await gh(path, opts))).json(); }
+
+// base64 ⇄ текст в UTF-8 (украинские буквы и эмодзи)
+function b64enc(s) {
+  const bytes = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64dec(b) {
+  const bin = atob(b.replace(/\s/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
 }
 
-async function runPool(items, n, fn) {
-  let i = 0;
-  const workers = Array.from({ length: Math.min(n, items.length) }, async () => {
-    while (i < items.length) { const k = i++; await fn(items[k], k); }
-  });
-  await Promise.all(workers);
-}
-
-async function readRemote(branch) {
-  const ref = await ghJson(`/git/ref/heads/${branch}`);
-  const commitSha = ref.object.sha;
-  const commit = await ghJson(`/git/commits/${commitSha}`);
-  const treeSha = commit.tree.sha;
-  const tree = await ghJson(`/git/trees/${treeSha}?recursive=1`);
-  const paths = new Set(tree.tree.filter(t => t.type === 'blob').map(t => t.path));
-  let index = { version: 1, cards: {} };
-  if (paths.has('cards.json')) {
-    const r = await ghCheck(await gh(`/contents/cards.json?ref=${commitSha}`, { accept: 'application/vnd.github.raw' }));
-    index = JSON.parse(await r.text());
-    if (!index || typeof index.cards !== 'object' || !index.cards) index = { version: 1, cards: {} };
-  }
-  return { commitSha, treeSha, paths, index };
-}
-
-async function downloadImage(path, commitSha) {
-  const r = await ghCheck(await gh(`/contents/${encodeURI(path)}?ref=${commitSha}`, { accept: 'application/vnd.github.raw' }));
-  const b = await r.blob();
-  return new Blob([b], { type: mimeFor(path) });
-}
-
-// Один проход синхронизации. Возвращает 'done', 'more' (остались картинки) или 'retry' (конфликт).
+// Один проход: 'done' или 'retry' (кто-то записал раньше нас)
 let syncBranch = null, lastCommit = null;   // «отпечаток» версии на GitHub после нашей последней синхронизации
+async function headCommit(branch) {
+  try { const r = await ghJson(`/git/ref/heads/${branch}`); return (r && r.object && r.object.sha) || null; }
+  catch (e) { if (e.status === 404 || e.status === 409) return null; throw e; }   // пустой репозиторий
+}
 async function syncOnce() {
   const repo = await ghJson('');
   syncPublicWarn = !repo.private;
-  const branch = repo.default_branch || 'main';
-  syncBranch = branch;
-
-  let remote;
-  try {
-    remote = await readRemote(branch);
-  } catch (e) {
-    if (e.status === 409) { // пустой репозиторий — создаём первый файл
-      await ghJson('/contents/README.md', { method: 'PUT', body: { message: 'init', content: btoa('Kadry data. Keep this repository private.\n') } });
-      return 'retry';
-    }
-    throw e;
+  syncBranch = repo.default_branch || 'main';
+  const head = await headCommit(syncBranch);
+  let sha = null, data = null;
+  const r = await gh('/contents/data.json' + (head ? `?ref=${head}` : ''));
+  if (r.status !== 404) {           // 404 — файла ещё нет (или репозиторий пустой)
+    const j = await (await ghCheck(r)).json();
+    sha = j.sha;
+    let text;
+    if (j.content && j.encoding === 'base64') text = b64dec(j.content);
+    else text = await (await ghCheck(await gh('/contents/data.json', { accept: 'application/vnd.github.raw' }))).text();
+    try { data = JSON.parse(text); } catch { throw new Error('data.json у репозиторії пошкоджений.'); }
+    if (!data || data.app !== APP) throw new Error('У репозиторії лежить чужий data.json. Обери інший репозиторій.');
   }
-  const rc = remote.index.cards || {};
-
-  // ---- 0. Список категорий ----
-  const catsBefore = JSON.stringify(catsMem);
-  const catsPush = mergeCats(remote.index.categories);
-  const catsChanged = JSON.stringify(catsMem) !== catsBefore;
-
-  // ---- 1. Забираем с GitHub то, что новее, чем на этом устройстве ----
-  const incoming = [];
-  const adopt = [];
-  for (const [id, r] of Object.entries(rc)) {
-    const l = recordOf(id);
-    const lu = l ? (l.updated || 0) : -1;
-    const ru = r.updated || 0;
-    if (l && lu > ru) continue;                                  // здесь новее — отправим ниже
-    if (l && lu === ru && !!l.deleted === !!r.deleted) {         // та же версия
-      if (!l.deleted && !l.dirty && !l.img && r.img) adopt.push({ l, img: r.img });
-      continue;
-    }
-    if (!r.deleted && !(r.img && remote.paths.has(r.img))) continue; // картинки нет на GitHub — пропускаем
-    incoming.push({ id, r, l });
-  }
-  const needsImage = x => !x.r.deleted &&
-    !(x.l && !x.l.deleted && x.l.image && x.l.img && x.l.img === x.r.img);
-  const toDownload = incoming.filter(needsImage);
-  let dl = 0;
-  await runPool(toDownload, 4, async x => {
-    x.image = await downloadImage(x.r.img, remote.commitSha);
-    dl++;
-    setSyncStatus('busy', `Завантаження карток: ${dl} з ${toDownload.length}`);
-  });
-
-  const toStore = [];
-  let changed = false;
-  for (const x of incoming) {
-    const { id, r, l } = x;
-    if (recordOf(id) !== l) continue;                // пока шла загрузка, карточку изменили здесь
-    if (r.deleted) {
-      if (l && !l.deleted) {
-        const t = { id, deleted: true, updated: r.updated, img: r.img || null, dirty: false };
-        removeLocal(id, t); toStore.push(t); changed = true;
-      } else if (l) {
-        const t = { ...l, updated: r.updated, dirty: false };
-        tombs.set(id, t); toStore.push(t);
-      }
-      continue;
-    }
-    const image = x.image || (l && !l.deleted ? l.image : null);
-    if (!image) continue;
-    const card = {
-      id, created: r.created || r.updated, updated: r.updated, words: r.words || '', sentence: r.sentence || '',
-      status: r.status === 'new' ? 'new' : 'main', cat: r.cat || '', img: r.img, image, dirty: false,
-    };
-    upsertLocal(card); toStore.push(card); changed = true;
-  }
-  for (const { l, img } of adopt) {
-    if (recordOf(l.id) === l) { l.img = img; toStore.push(l); }
-  }
-  if (toStore.length) await dbPutMany(toStore);
-  if (changed || catsChanged) refreshAfterSync();
-
-  // ---- 2. Отправляем на GitHub то, что изменилось на этом устройстве ----
-  const pushList = [];
-  for (const l of [...cards, ...tombs.values()]) {
-    const r = rc[l.id];
-    if (l.deleted) { if (l.dirty) pushList.push(l); continue; }
-    if (l.dirty || !r || (l.updated || 0) > (r.updated || 0) || !(l.img && remote.paths.has(l.img))) pushList.push(l);
-  }
-  if (!pushList.length && !catsPush) { lastCommit = remote.commitSha; return 'done'; }
-
-  const totalUp = pushList.filter(l => !l.deleted && !(l.img && remote.paths.has(l.img))).length;
-  const newIndex = { ...rc };
-  const tree = [];
-  const pushed = [];
-  let uploads = 0, more = false;
-  const delPath = p => {
-    if (p && remote.paths.has(p) && !tree.some(t => t.path === p)) tree.push({ path: p, mode: '100644', type: 'blob', sha: null });
-  };
-
-  for (const l of pushList) {
-    const r = rc[l.id];
-    if (l.deleted) {
-      newIndex[l.id] = { id: l.id, deleted: true, updated: l.updated };
-      if (r && !r.deleted) delPath(r.img);
-      pushed.push({ rec: l });
-      continue;
-    }
-    let img = l.img;
-    if (!(img && remote.paths.has(img))) {
-      if (uploads >= CHUNK) { more = true; continue; }
-      uploads++;
-      setSyncStatus('busy', `Надсилання карток: ${uploads} з ${totalUp}`);
-      const b = await ghJson('/git/blobs', { method: 'POST', body: { content: await blobToB64(l.image), encoding: 'base64' } });
-      img = `images/${l.id}-${l.updated || l.created}.${extFor(l.image)}`;
-      tree.push({ path: img, mode: '100644', type: 'blob', sha: b.sha });
-    }
-    if (r && !r.deleted && r.img && r.img !== img) delPath(r.img);
-    newIndex[l.id] = {
-      id: l.id, created: l.created, updated: l.updated || l.created,
-      words: l.words || '', sentence: l.sentence || '', status: statusOf(l), cat: l.cat || '', img,
-    };
-    pushed.push({ rec: l, img });
-  }
-
-  tree.push({ path: 'cards.json', mode: '100644', type: 'blob', content: JSON.stringify({ version: 1, categories: catsMem, cards: newIndex }) });
-  const t = await ghJson('/git/trees', { method: 'POST', body: { base_tree: remote.treeSha, tree } });
-  const c = await ghJson('/git/commits', { method: 'POST', body: { message: 'sync', tree: t.sha, parents: [remote.commitSha] } });
-  try {
-    await ghJson(`/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: c.sha, force: false } });
-    lastCommit = c.sha;
-  } catch (e) {
-    if (e.status === 422 || e.status === 409) return 'retry'; // другое устройство успело записать раньше
-    throw e;
-  }
-
-  const store = [];
-  for (const { rec, img } of pushed) {
-    if (recordOf(rec.id) !== rec) continue;        // изменили во время отправки — отправим в следующий раз
-    rec.dirty = false;
-    if (img) rec.img = img;
-    store.push(rec);
-  }
-  if (store.length) await dbPutMany(store);
-  return more ? 'more' : 'done';
+  if (await mergeIn(data)) refreshAfterSync();
+  if (!needPush(data)) { lastCommit = head; return 'done'; }
+  const body = { message: 'sync', content: b64enc(JSON.stringify(snapshot())) };
+  if (sha) body.sha = sha;
+  if (syncBranch) body.branch = syncBranch;
+  const put = await gh('/contents/data.json', { method: 'PUT', body });
+  if (put.status === 409 || put.status === 422) return 'retry';
+  const pj = await (await ghCheck(put)).json().catch(() => ({}));
+  lastCommit = (pj.commit && pj.commit.sha) || null;
+  return 'done';
 }
 
-// Любое изменение → отправка через 1 секунду (несколько быстрых изменений уходят одним разом)
+// Любое изменение → отправка через 1 секунду (несколько быстрых нажатий уходят одним разом)
 function scheduleSync(delay = 1000) {
   if (!syncCfg()) return;
   clearTimeout(syncTimer);
@@ -1963,46 +1631,35 @@ function scheduleSync(delay = 1000) {
 }
 
 /* Пока приложение открыто — раз в 30 с проверяем, не поменялось ли что-то на GitHub
-   (например, карточка, добавленная на телефоне). Проверка — один крошечный запрос «какая сейчас версия»;
-   карточки скачиваются, только если версия другая. */
+   (например, отметка с телефона). Проверка — один крошечный запрос «какая сейчас версия»;
+   весь файл скачивается, только если версия другая. */
 const POLL_MS = 30000;
 async function pollRemote() {
   if (document.visibilityState !== 'visible' || !navigator.onLine || !syncCfg() || syncing || !syncBranch || !lastCommit) return;
   try {
-    const ref = await ghJson(`/git/ref/heads/${syncBranch}`);
-    if (ref.object.sha !== lastCommit) runSync(true);
+    if ((await headCommit(syncBranch)) !== lastCommit) runSync(true);
   } catch {}   // ошибки тихой проверки не показываем — их покажет обычная синхронизация
 }
 setInterval(pollRemote, POLL_MS);
 
-// quiet — фоновая проверка: без крутящегося значка в начале
+// quiet — фоновая проверка: без крутящегося значка
 async function runSync(quiet = false) {
   clearTimeout(syncTimer);
-  if (!syncCfg() || !db) return;
+  if (!syncCfg()) return;
   if (syncing) { syncAgain = true; return; }
   if (!navigator.onLine) { setSyncStatus('error', 'Немає інтернету — синхронізую, коли з’явиться.'); return; }
   syncing = true;
-  if (quiet !== true) setSyncStatus('busy', '');
+  if (quiet !== true) setSyncStatus('busy');
   try {
-    let retries = 0;
-    while (true) {
-      const res = await syncOnce();
-      if (res === 'retry') {
-        if (++retries > 3) throw new Error('Не вдалося записати зміни. Спробую пізніше.');
-        continue;
-      }
-      if (res === 'more') {
-        retries = 0;
-        setSyncStatus('busy', 'Пауза 45 с, щоб не перевищити ліміт GitHub, потім продовжу…');
-        await sleep(45000);
-        continue;
-      }
-      break;
+    let tries = 0;
+    while ((await syncOnce()) === 'retry') {
+      if (++tries > 4) throw new Error('Не вдалося записати зміни. Спробую пізніше.');
+      await sleep(400 * tries);
     }
     localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
     setSyncStatus('ok');
   } catch (e) {
-    const offline = /fetch|Load failed|NetworkError/i.test(e.message || '');
+    const offline = /fetch|Load failed|NetworkError/i.test((e && e.message) || '');
     setSyncStatus('error', offline ? 'Немає зв’язку з GitHub. Спробую пізніше.' : e.message);
     if (e.status === 403 || e.status === 429) scheduleSync(10 * 60 * 1000);
   } finally {
@@ -2010,36 +1667,12 @@ async function runSync(quiet = false) {
     if (syncAgain) { syncAgain = false; scheduleSync(500); }
   }
 }
-
 function refreshAfterSync() {
-  updateCount();
-  refreshOpenLists();
-  if (seq) {   // просмотр из «☰»: карточка не обязана подходить вкладке/фильтру
-    const cur = current && cards.find(c => c.id === current.id);
-    if (!cur) seqShow();
-    else if (cur.image !== current.image) showCard(cur, true);
-    else { current = cur; $('rWords').textContent = cur.words || ''; $('rSentence').textContent = cur.sentence || ''; }
-    return;
-  }
-  const cur = current && cards.find(c => c.id === current.id);
-  if (!cur || !pool().includes(cur)) {
-    current = null;
-    nextCard();
-  } else if (cur !== current) {
-    if (cur.image !== current.image) showCard(cur);
-    else {
-      current = cur;
-      $('rWords').textContent = cur.words || '';
-      $('rSentence').textContent = cur.sentence || '';
-    }
-  }
+  // Не перерисовываем открытый лист редактирования, только экран под ним
+  render();
 }
 
-function setSyncStatus(state, msg = '') {
-  syncState = state;
-  syncMsg = msg;
-  renderSyncInfo();
-}
+function setSyncStatus(state, msg = '') { syncState = state; syncMsg = msg; renderSyncInfo(); }
 function renderSyncInfo() {
   const cfg = syncCfg();
   const ind = $('syncInd');
@@ -2047,13 +1680,12 @@ function renderSyncInfo() {
     (syncState === 'ok' ? ' ok' : syncState === 'error' ? ' err' : syncState === 'busy' ? ' busy' : '');
   ind.firstChild.textContent = syncState === 'busy' ? '⟳' : syncState === 'error' ? '⚠' : '✓';
   let text;
-  if (!cfg) text = 'Вимкнено: картки зберігаються лише на цьому пристрої.';
-  else if (syncState === 'busy') text = 'Синхронізація… ' + syncMsg;
+  if (!cfg) text = 'Вимкнено: дані зберігаються лише на цьому пристрої.';
+  else if (syncState === 'busy') text = 'Синхронізація…';
   else if (syncState === 'error') text = '⚠ ' + syncMsg;
   else {
     const t = Number(localStorage.getItem(LAST_SYNC_KEY) || 0);
-    text = t
-      ? `✓ Синхронізовано о ${new Date(t).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`
+    text = t ? `✓ Синхронізовано о ${new Date(t).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`
       : 'Підключено, чекаю першої синхронізації.';
   }
   if (cfg && syncPublicWarn) text += ' ⚠ Репозиторій ВІДКРИТИЙ — зроби його Private у налаштуваннях GitHub!';
@@ -2064,21 +1696,18 @@ function fillSyncForm() {
   const c = syncCfg();
   $('syncRepo').value = c ? c.repo : '';
   $('syncToken').value = '';
-  $('syncToken').placeholder = c ? 'ключ збережено (можна залишити порожнім)' : 'github_pat_…';
+  $('syncToken').placeholder = c ? 'ключ збережено (можна не вводити)' : 'github_pat_…';
   $('syncOff').classList.toggle('hidden', !c);
   renderSyncInfo();
 }
-
 $('syncSave').addEventListener('click', () => {
-  const repo = $('syncRepo').value.trim()
-    .replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  const repo = $('syncRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
   const old = syncCfg() || {};
   const token = $('syncToken').value.trim() || old.token;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { toast('Впиши репозиторій у вигляді логін/назва'); return; }
   if (!token) { toast('Встав ключ доступу'); return; }
   localStorage.setItem(SYNC_KEY, JSON.stringify({ repo, token }));
   fillSyncForm();
-  markLibChanged();
   toast('Збережено, синхронізую…');
   runSync();
 });
@@ -2087,265 +1716,111 @@ $('syncNow').addEventListener('click', () => {
   runSync();
 });
 $('syncOff').addEventListener('click', () => {
-  if (!confirm('Вимкнути синхронізацію на цьому пристрої? Картки залишаться тут.')) return;
+  if (!confirm('Вимкнути синхронізацію на цьому пристрої? Дані залишаться тут.')) return;
   localStorage.removeItem(SYNC_KEY);
-  markLibChanged();
   setSyncStatus('idle');
   fillSyncForm();
 });
-$('syncInd').addEventListener('click', () => { $('openLibrary').click(); setDevOpen(true); });
-
-// Синхронизация при возвращении в приложение и при появлении интернета
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(300); });
-window.addEventListener('online', () => scheduleSync(300));
+$('syncInd').addEventListener('click', () => {
+  setTab('habits');
+  setDevOpen(true);
+  setTimeout(() => $('devBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+});
 
 /* =====================================================================
-   Бэкап: экспорт и импорт (JSON с картинками внутри)
+   Бэкап: экспорт и импорт (тот же формат, что data.json в синхронизации)
    ===================================================================== */
-const LAST_EXPORT_KEY = 'kadry-last-export';
-
-function backupOverdue() {
-  if (!cards.length || syncCfg()) return false; // с синхронизацией копия и так лежит на GitHub
-  const last = Number(localStorage.getItem(LAST_EXPORT_KEY) || 0);
-  return Date.now() - last > 7 * 24 * 3600 * 1000;
-}
+const LAST_EXPORT_KEY = 'denok-last-export';
 function renderBackupInfo() {
   const last = Number(localStorage.getItem(LAST_EXPORT_KEY) || 0);
-  const el = $('lastBackup');
-  if (!last) {
-    el.textContent = 'Бекап ще жодного разу не робився.';
-  } else {
-    const days = Math.floor((Date.now() - last) / (24 * 3600 * 1000));
-    const when = days === 0 ? 'сьогодні' : days === 1 ? 'вчора' : `${days} дн. тому`;
-    el.textContent = `Останній експорт: ${when} (${new Date(last).toLocaleDateString('uk-UA')}).`;
-  }
-  el.classList.toggle('warn', backupOverdue());
-  updateCount();
+  if (!last) { $('lastBackup').textContent = 'Бекап ще жодного разу не робився.'; return; }
+  const days = Math.floor((Date.now() - last) / 864e5);
+  const when = days === 0 ? 'сьогодні' : days === 1 ? 'вчора' : `${days} дн. тому`;
+  $('lastBackup').textContent = `Останній експорт: ${when} (${new Date(last).toLocaleDateString('uk-UA')}).`;
 }
-function markExported() {
-  localStorage.setItem(LAST_EXPORT_KEY, String(Date.now()));
-  renderBackupInfo();
-}
+function markExported() { localStorage.setItem(LAST_EXPORT_KEY, String(Date.now())); renderBackupInfo(); }
 
-let exportFile = null;
-
-// Шаг 1: собрать файл. (Отдельный шаг нужен, потому что iPhone разрешает
-// открыть меню «Поделиться» только сразу после нажатия кнопки.)
-$('exportBtn').addEventListener('click', async () => {
-  if (!cards.length) { toast('Поки нічого експортувати'); return; }
-  const btn = $('exportBtn');
-  btn.disabled = true;
-  btn.textContent = 'Готую…';
-  try {
-    const parts = ['{"app":"kadry","version":2,"exportedAt":' + JSON.stringify(new Date().toISOString()) + ',"cards":['];
-    for (let i = 0; i < cards.length; i++) {
-      const c = cards[i];
-      const image = await blobToDataURL(c.image);
-      parts.push((i ? ',' : '') + JSON.stringify({
-        id: c.id, created: c.created, updated: c.updated, status: statusOf(c), cat: c.cat || '', words: c.words, sentence: c.sentence, image,
-      }));
-    }
-    parts.push(']}');
-    const date = new Date().toISOString().slice(0, 10);
-    exportFile = new File(parts, `kadry-backup-${date}.json`, { type: 'application/json' });
-    $('saveExport').classList.remove('hidden');
-    toast(`Готово: ${cards.length} карт., ${(exportFile.size / 1048576).toFixed(1)} МБ. Натисни «Зберегти файл».`);
-  } catch (err) {
-    toast('Помилка експорту: ' + err.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Експорт';
-  }
-});
-
-// Шаг 2: отдать файл. На телефоне — меню «Поделиться» (там есть «Сохранить в Файлы»),
-// на компьютере — обычное скачивание.
-$('saveExport').addEventListener('click', () => {
-  if (!exportFile) return;
+// Файл маленький и собирается мгновенно, поэтому меню «Поделиться» на iPhone открывается сразу по нажатию
+$('exportBtn').addEventListener('click', () => {
+  const file = new File([JSON.stringify(snapshot())], `denok-backup-${todayKey()}.json`, { type: 'application/json' });
   const touch = matchMedia('(pointer: coarse)').matches;
-  if (touch && navigator.canShare && navigator.canShare({ files: [exportFile] })) {
-    navigator.share({ files: [exportFile] })
-      .then(() => { markExported(); $('saveExport').classList.add('hidden'); toast('Бекап збережено'); })
-      .catch(err => { if (err.name !== 'AbortError') downloadExport(); });
-  } else {
-    downloadExport();
-  }
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] })
+      .then(() => { markExported(); toast('Бекап збережено'); })
+      .catch(err => { if (err.name !== 'AbortError') download(file); });
+  } else download(file);
 });
-function downloadExport() {
-  const url = URL.createObjectURL(exportFile);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = exportFile.name;
+function download(file) {
+  const url = URL.createObjectURL(file);
+  const a = el('a', { href: url, download: file.name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   markExported();
-  $('saveExport').classList.add('hidden');
   toast('Файл бекапу завантажено');
 }
-
-// Импорт: добавляет карточки из файла. Уже существующие (с тем же id) пропускаются.
 $('importInput').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
   let data;
+  try { data = JSON.parse(await file.text()); } catch { toast('Це не файл бекапу (не читається як JSON)'); return; }
+  if (!data || data.app !== APP) { toast('Це не файл бекапу «Day 1»'); return; }
+  const n = k => Object.keys(data[k] || {}).length;
+  if (!confirm(`У файлі: звичок ${n('habits')}, задач ${n('tasks')}, відміток ${n('marks')}.\nОб’єднати з тим, що є тут? Новіші зміни перемагають, нічого не зникне.`)) return;
   try {
-    data = JSON.parse(await file.text());
-  } catch {
-    toast('Це не файл бекапу (не читається як JSON)');
-    return;
-  }
-  if (!data || data.app !== 'kadry' || !Array.isArray(data.cards)) {
-    toast('Це не файл бекапу застосунку «Кадри»');
-    return;
-  }
-  const have = new Set(cards.map(c => c.id));
-  const fresh = data.cards.filter(c => c && c.id && c.image && !have.has(c.id));
-  if (!fresh.length) { toast('Усі картки з файлу вже є'); return; }
-  if (!confirm(`У файлі ${data.cards.length} карт., нових: ${fresh.length}. Додати їх до словника?`)) return;
-
-  try {
-    const now = Date.now();
-    const list = fresh.map(c => ({
-      id: c.id,
-      created: c.created || now,
-      updated: Math.max(c.updated || c.created || now, (tombs.get(c.id) || {}).updated + 1 || 0),
-      status: c.status === 'new' ? 'new' : 'main',
-      cat: c.cat || '',
-      words: c.words || '',
-      sentence: c.sentence || '',
-      image: dataURLToBlob(c.image),
-      img: null,
-      dirty: true,
-    }));
-    await dbPutMany(list);
-    list.forEach(upsertLocal);
-    deck = [];
-    afterLocalChange();
-    if (!current) nextCard();
-    toast(`Додано карток: ${list.length}`);
-  } catch (err) {
-    toast('Помилка імпорту: ' + err.message);
-  }
+    const changed = await mergeIn(data);
+    render();
+    scheduleSync();
+    toast(changed ? `Оновлено записів: ${changed}` : 'Усе з файлу вже є');
+  } catch (err) { toast('Помилка імпорту: ' + err.message); }
 });
 
 /* =====================================================================
-   Імпорт із Telegram Desktop (папка экспорта: result.json + photos/)
-   Одно сообщение «фото + подпись» = одна карточка.
-   Текст до первой пустой строки → слово, после неё → предложение.
-   ===================================================================== */
-function tgText(m) {
-  if (Array.isArray(m.text_entities) && m.text_entities.length) return m.text_entities.map(e => e.text || '').join('');
-  if (typeof m.text === 'string') return m.text;
-  if (Array.isArray(m.text)) return m.text.map(p => typeof p === 'string' ? p : (p.text || '')).join('');
-  return '';
-}
-function tgPhotoPath(m) {
-  if (typeof m.photo === 'string') return m.photo;
-  if (typeof m.file === 'string' && /^image\//.test(m.mime_type || '')) return m.file;
-  return null;
-}
-
-$('tgInput').addEventListener('change', async e => {
-  const files = [...e.target.files];
-  e.target.value = '';
-  if (!files.length) return;
-
-  const resultFile = files.find(f => f.name === 'result.json');
-  if (!resultFile) {
-    toast('У папці немає result.json. Під час експорту в Telegram обери формат «JSON».');
-    return;
-  }
-  const base = resultFile.webkitRelativePath.slice(0, -'result.json'.length);
-  const byPath = new Map(files.map(f => [f.webkitRelativePath, f]));
-
-  let data;
-  try {
-    data = JSON.parse(await resultFile.text());
-  } catch {
-    toast('Не вдалося прочитати result.json');
-    return;
-  }
-  const messages = Array.isArray(data.messages) ? data.messages : [];
-  const chatId = data.id || 'chat';
-  const have = new Set([...cards.map(c => c.id), ...tombs.keys()]); // удалённые тоже не возвращаем
-
-  const found = [];
-  let noText = 0, noFile = 0, already = 0;
-  for (const m of messages) {
-    if (m.type !== 'message') continue;
-    const path = tgPhotoPath(m);
-    if (!path) continue;
-    const text = tgText(m).replace(/\r/g, '').trim();
-    if (!text) { noText++; continue; }
-    const file = byPath.get(base + path);
-    if (!file) { noFile++; continue; }
-    const id = `tg-${chatId}-${m.id}`;
-    if (have.has(id)) { already++; continue; }
-    const parts = text.split(/\n\s*\n/);
-    const created = m.date_unixtime ? Number(m.date_unixtime) * 1000 : Date.parse(m.date) || Date.now();
-    found.push({
-      id, created, updated: created,
-      words: parts[0].trim(),
-      sentence: parts.slice(1).join('\n\n').trim(),
-      status: 'main',
-      image: file,
-      img: null,
-      dirty: true,
-    });
-  }
-
-  let report = `Знайдено нових карток: ${found.length}.`;
-  if (already) report += `\nУже є в словнику або були видалені: ${already}.`;
-  if (noText) report += `\nФото без підпису (пропущено): ${noText}.`;
-  if (noFile) report += `\nФото не знайдено в папці (пропущено): ${noFile}. Перевір, що під час експорту стояла галочка «Фотографії».`;
-  if (!found.length) { alert(report); return; }
-  if (!confirm(report + '\n\nІмпортувати в рандомайзер?')) return;
-
-  try {
-    $('tgLabel').textContent = 'Імпортую…';
-    await dbPutMany(found);
-    found.forEach(upsertLocal);
-    deck = [];
-    afterLocalChange();
-    if (!current) nextCard();
-    toast(`Додано з Telegram: ${found.length}`);
-  } catch (err) {
-    toast('Помилка імпорту: ' + err.message);
-  } finally {
-    $('tgLabel').textContent = 'Імпорт із Telegram';
-  }
-});
-
-/* =====================================================================
-   Иконка для экрана «Домой» (рисуется прямо здесь, отдельный файл не нужен)
+   Иконка для экрана «Домой» (рисуется прямо здесь)
    ===================================================================== */
 function makeIcon() {
   const c = document.createElement('canvas');
   c.width = c.height = 180;
   const g = c.getContext('2d');
   g.fillStyle = '#0f0f12'; g.fillRect(0, 0, 180, 180);
-  g.fillStyle = '#ffc83d'; g.fillRect(20, 120, 140, 22);
-  g.fillStyle = '#ffffff';
-  g.font = 'bold 64px -apple-system, Segoe UI, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('EN', 90, 72);
-  g.fillStyle = '#0f0f12';
-  g.font = 'bold 16px -apple-system, Segoe UI, sans-serif';
-  g.fillText('ПЕРЕКЛАД', 90, 132);
+  g.lineCap = 'round';
+  g.lineWidth = 16; g.strokeStyle = '#26262e';
+  g.beginPath(); g.arc(90, 90, 58, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#ffc83d';
+  g.beginPath(); g.arc(90, 90, 58, -Math.PI / 2, Math.PI * 1.15); g.stroke();
+  g.strokeStyle = '#ff9eb5'; g.lineWidth = 14; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(64, 92); g.lineTo(82, 110); g.lineTo(118, 72); g.stroke();
   const png = c.toDataURL('image/png');
-  $('touchIcon').href = png;   // иконка на экране «Домой» (iPhone)
-  $('favIcon').href = png;     // иконка на вкладке браузера
+  $('touchIcon').href = png;
+  $('favIcon').href = png;
 }
 
 /* =====================================================================
    Запуск
    ===================================================================== */
+// Смена суток, пока приложение открыто (и при возвращении в него)
+function checkDayChange() {
+  const t = todayKey();
+  if (t === lastToday) return;
+  if (viewDay === lastToday) viewDay = t;
+  lastToday = t;
+  render();
+}
+setInterval(checkDayChange, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { checkDayChange(); scheduleSync(300); }
+});
+window.addEventListener('online', () => scheduleSync(300));
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('habitSheet').classList.contains('open')) closeHabit();
+  else if ($('taskSheet').classList.contains('open')) closeTask();
+});
+
 (async function start() {
   makeIcon();
-  layout();
   // Копия приложения для работы без интернета (только на сайте; при открытии файла с компьютера не нужна)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -2353,17 +1828,13 @@ function makeIcon() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   try {
     db = await openDB();
-    for (const r of await dbLoadAll()) {
-      if (r.deleted) tombs.set(r.id, r);
-      else if (r.image) cards.push(normalize(r));
-      // карточка без картинки (не должно быть) — пропускаем; синхронизация скачает её заново
-    }
+    const all = await dbLoadAll();
+    for (const k of KINDS) for (const r of all[k] || []) S[k].set(r.id, r);
   } catch (err) {
-    toast('Сховище недоступне: ' + (err && err.message));
+    db = null;
+    toast('Сховище недоступне — зміни не збережуться: ' + ((err && err.message) || err));
   }
-  updateCount();
-  renderSyncInfo();
-  nextCard();
+  render();
   runSync();
 })();
 </script>
