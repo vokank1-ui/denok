@@ -261,7 +261,8 @@
   .nums div { background: var(--panel2); border-radius: 12px; padding: 7px 4px; text-align: center; }
   .nums b { display: block; font-size: 17px; }
   .nums small { color: var(--muted); font-size: 11px; }
-  .heat { display: grid; gap: 3px; }
+  .heat { display: grid; gap: 3px; width: 100%; min-width: 0; }
+  .heat i, .heat .ml { min-width: 0; }
   .heat i { aspect-ratio: 1; border-radius: 3px; background: var(--panel2); display: block; }
   .heat i.off { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
   .heat i.today { box-shadow: 0 0 0 1.5px var(--text); }
@@ -269,7 +270,8 @@
   .heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .heat-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
   .heat-legend .sum { margin-right: auto; color: var(--text); }
-  .heat.year { gap: 2px; }
+  .heat.year { gap: 1.5px; }
+  .heat.year .ml { font-size: 9px; overflow: hidden; }
   .heat.year i { border-radius: 2px; }
   .heat.year i.future { box-shadow: none; }
   .heat.year .ml { align-self: center; line-height: 1; }
@@ -775,7 +777,7 @@ function tasksOn(d) {
   // Если задачи этого дня уже переставляли руками — их порядок; новые (без номера) — в конец
   const manual = list.some(t => t.order != null);
   return list.sort((a, b) => {
-    if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+    if (!!a.done !== !!b.done) return a.done ? -1 : 1;   // выполненные — наверх
     if (manual) return (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0);
     const at = a.time || '99', bt = b.time || '99';
     if (at !== bt) return at < bt ? -1 : 1;
@@ -921,6 +923,7 @@ function fillTile(t, h, d, today = todayKey()) {
   t.classList.toggle('locked', d > today);
 }
 
+const undoing = new Set();   // привычки (на день), которые сейчас откатываем назад
 function bindTile(t, h) {
   bindGestures(t, {
     tap: () => {
@@ -928,10 +931,13 @@ function bindTile(t, h) {
       if (!cur || cur.deleted || viewDay > todayKey()) return;
       const n = cnt(cur, viewDay), T = tgt(cur);
       haptic();
-      if (n >= T) {
-        if (T === 1) tapHabit(cur, 0, t);           // обычная галочка — второе нажатие снимает
-        else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
-      } else tapHabit(cur, n + 1, t);
+      // Откат: нажатие на выполненную (3/3) убирает по одному — 2/3, 1/3, 0/3; дальше снова вперёд
+      const key = mkey(cur.id, viewDay);
+      if (n >= T) undoing.add(key);
+      if (undoing.has(key) && n > 0) {
+        if (n - 1 === 0) undoing.delete(key);
+        tapHabit(cur, n - 1, t);
+      } else { undoing.delete(key); tapHabit(cur, n + 1, t); }
     },
     dbl: () => { haptic(); openHabit(h.id); },
     hold: (x, y) => startDrag(t, $('hgrid'), '.tile:not(.add)', x, y, (from, to, ids) => moveHabit(ids[from], ids[to], to > from)),
@@ -1078,7 +1084,10 @@ function renderHabitGrid() {
   const grid = $('hgrid');
   const today = todayKey();
   // Показываем и дни до старта привычки — чтобы можно было отметить задним числом (старт тогда сдвинется)
-  const hs = liveHabits().filter(h => h.sched !== 'days' || (h.days || []).includes(wd(viewDay)) || cnt(h, viewDay) > 0);
+  // Выполненные — наверх (внутри групп — свой порядок)
+  const hs = liveHabits().filter(h => h.sched !== 'days' || (h.days || []).includes(wd(viewDay)) || cnt(h, viewDay) > 0)
+    .sort((a, b) => isDone(b, viewDay) - isDone(a, viewDay));
+  const before = flipRects(grid);
   const shown = new Set();
   hs.forEach((h, i) => {
     let t = tiles.get(h.id);
@@ -1092,8 +1101,34 @@ function renderHabitGrid() {
   if (!liveHabits().length) {
     if (!add) grid.append(el('button', { class: 'tile add', 'aria-label': 'Нова звичка', text: '＋', onclick: () => openHabit() }));
   } else if (add) add.remove();
+  flipPlay(grid, before);
   const doneN = hs.filter(h => isDone(h, viewDay)).length;
   $('hCount').textContent = hs.length ? `${doneN}/${hs.length}` : '';
+}
+
+/* ---------- Плавный переезд карточек на новое место (FLIP) ---------- */
+function flipRects(box) {
+  const m = new Map();
+  if (DRAG || !box.offsetParent) return m;
+  for (const n of box.children) if (n.dataset.id) m.set(n.dataset.id, n.getBoundingClientRect().top);
+  return m;
+}
+function flipPlay(box, before) {
+  if (!before.size) return;
+  const moved = [];
+  for (const n of box.children) {
+    const b = before.get(n.dataset.id);
+    if (b == null) continue;
+    const dy = b - n.getBoundingClientRect().top;
+    if (Math.abs(dy) < 1) continue;
+    n.style.transition = 'none';
+    n.style.transform = `translateY(${dy}px)`;
+    moved.push(n);
+  }
+  if (!moved.length) return;
+  void box.offsetWidth;
+  for (const n of moved) { n.style.transition = 'transform .4s cubic-bezier(.2,.9,.25,1)'; n.style.transform = ''; }
+  setTimeout(() => moved.forEach(n => { if (!n.classList.contains('dragging')) n.style.transition = ''; }), 450);
 }
 
 /* ---------- Список задач ---------- */
@@ -1101,6 +1136,7 @@ function renderTasks() {
   const today = todayKey();
   const list = tasksOn(viewDay);
   const box = $('tlist');
+  const before = flipRects(box);
   box.innerHTML = '';
   for (const t of list) {
     const tags = [];
@@ -1116,8 +1152,10 @@ function renderTasks() {
       dbl: () => { haptic(); openTask(t.id); },
       hold: (x, y) => startDrag(row, box, '.task', x, y, (from, to, ids) => moveTask(ids, from, to)),
     });
+    if (before.has(t.id)) row.style.animation = 'none';   // уже была — не «выезжает» заново, а переезжает
     box.append(row);
   }
+  flipPlay(box, before);
   if (!list.length && viewDay < today) box.append(el('div', { class: 'empty-line', text: '· · ·' }));
   const doneN = list.filter(t => t.done).length;
   $('tCount').textContent = list.length ? `${doneN}/${list.length}` : '';
@@ -1396,7 +1434,6 @@ $('devToggle').addEventListener('click', () => setDevOpen($('devBox').classList.
 /* =====================================================================
    Статистика
    ===================================================================== */
-const HEAT_WEEKS = 18;
 const pctText = v => (v == null ? '—' : Math.round(v * 100) + '%');
 const avg = arr => { const v = arr.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 
@@ -1489,7 +1526,7 @@ function heatCell(h, d, today, card, pos) {
 // Год: строки — месяцы, клеточки — дни 1…31
 function yearHeat(h, today, card) {
   const y = statsYear;
-  const heat = el('div', { class: 'heat year', style: 'grid-template-columns:22px repeat(31,1fr)' });
+  const heat = el('div', { class: 'heat year', style: 'grid-template-columns:20px repeat(31,minmax(0,1fr))' });
   let doneDays = 0;
   for (let m = 0; m < 12; m++) {
     heat.append(el('span', { class: 'ml', style: `grid-column:1;grid-row:${m + 1}`, text: MON[m] }));
@@ -1523,20 +1560,25 @@ function habitCard(h, today) {
   }
 
   // Тепловая карта: колонки — недели, строки — дни (пн…нд). Насыщенность цвета = сколько выполнено.
-  const heat = el('div', { class: 'heat', style: `grid-template-columns:repeat(${HEAT_WEEKS},1fr);grid-template-rows:12px repeat(7,auto)` });
-  const first = addDays(weekStart(today), -7 * (HEAT_WEEKS - 1));
-  for (let w = 0; w < HEAT_WEEKS; w++) {
+  // Ровно 4 календарных месяца: с 1-го числа три месяца назад по сегодня (напр. вер, жов, лис, гру)
+  const t0 = parseKey(today);
+  const from = dkey(new Date(t0.getFullYear(), t0.getMonth() - 3, 1));
+  const first = weekStart(from);
+  const weeks = Math.round((parseKey(weekStart(today)) - parseKey(first)) / 864e5 / 7) + 1;
+  const heat = el('div', { class: 'heat', style: `grid-template-columns:repeat(${weeks},minmax(0,1fr));grid-template-rows:12px repeat(7,auto)` });
+  for (let w = 0; w < weeks; w++) {
     const ws = addDays(first, 7 * w);
-    // Подпись месяца — над неделей, в которой он начинается
+    // Подпись месяца — над неделей, в которой он начинается (у правого края — прижата вправо, чтобы не вылезала)
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i);
-      if (d.endsWith('-01') && w < HEAT_WEEKS - 1) {
-        heat.append(el('span', { class: 'ml', style: `grid-column:${w + 1} / span 3;grid-row:1`, text: MON[Number(d.slice(5, 7)) - 1] }));
-      }
+      if (!d.endsWith('-01')) continue;
+      const txt = MON[Number(d.slice(5, 7)) - 1];
+      if (w <= weeks - 3) heat.append(el('span', { class: 'ml', style: `grid-column:${w + 1} / span 3;grid-row:1`, text: txt }));
+      else heat.append(el('span', { class: 'ml', style: `grid-column:${weeks - 2} / span 3;grid-row:1;text-align:right`, text: txt }));
     }
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i);
-      if (d > today) continue;
+      if (d > today || d < from) continue;
       heat.append(heatCell(h, d, today, card, `grid-column:${w + 1};grid-row:${i + 2}`));
     }
   }
@@ -1910,9 +1952,9 @@ function makeIcon() {
   g.lineCap = 'round';
   g.lineWidth = 16; g.strokeStyle = '#26262e';
   g.beginPath(); g.arc(90, 90, 58, 0, Math.PI * 2); g.stroke();
-  g.strokeStyle = '#ffc83d';
+  g.strokeStyle = '#ffc400';   // насыщенный жёлтый
   g.beginPath(); g.arc(90, 90, 58, -Math.PI / 2, Math.PI * 1.15); g.stroke();
-  g.strokeStyle = '#ff9eb5'; g.lineWidth = 14; g.lineJoin = 'round';
+  g.strokeStyle = '#ff4f86'; g.lineWidth = 14;   // насыщенный розовый g.lineJoin = 'round';
   g.beginPath(); g.moveTo(64, 92); g.lineTo(82, 110); g.lineTo(118, 72); g.stroke();
   const png = c.toDataURL('image/png');
   $('touchIcon').href = png;
