@@ -144,6 +144,9 @@
   .chk i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center;
     font-style: normal; font-size: 15px; font-weight: 900; color: transparent; transition: background .2s, border-color .2s, color .2s; }
   .task.done .chk i { background: var(--accent); border-color: var(--accent); color: #111; animation: pop .4s cubic-bezier(.3,1.8,.5,1); }
+  .dragging { position: relative; z-index: 20; box-shadow: 0 14px 32px rgba(0,0,0,.55); animation: none !important; }
+  .shifting { transition: transform .2s ease !important; }
+  .noanim > * { animation: none !important; }
   .task, .tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .task .body { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
   .task .t { align-self: flex-start; max-width: 100%; word-break: break-word;
@@ -768,8 +771,12 @@ function effDate(t, today = todayKey()) {
   return t.date < today ? today : t.date;
 }
 function tasksOn(d) {
-  return liveTasks().filter(t => effDate(t) === d).sort((a, b) => {
+  const list = liveTasks().filter(t => effDate(t) === d);
+  // Если задачи этого дня уже переставляли руками — их порядок; новые (без номера) — в конец
+  const manual = list.some(t => t.order != null);
+  return list.sort((a, b) => {
     if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+    if (manual) return (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0);
     const at = a.time || '99', bt = b.time || '99';
     if (at !== bt) return at < bt ? -1 : 1;
     return (a.created || 0) - (b.created || 0);
@@ -915,38 +922,144 @@ function fillTile(t, h, d, today = todayKey()) {
 }
 
 function bindTile(t, h) {
-  let timer = null, long = false;
-  const cancel = () => clearTimeout(timer);
-  t.addEventListener('pointerdown', () => {
-    long = false; cancel();
-    // Удержание 1 с — открыть редактирование привычки
-    timer = setTimeout(() => { long = true; haptic(); openHabit(h.id); }, LONG_MS);
-  });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => t.addEventListener(ev, cancel));
-  t.addEventListener('contextmenu', e => e.preventDefault());
-  t.addEventListener('click', () => {
-    if (long) { long = false; return; }
-    const cur = S.habits.get(h.id);
-    if (!cur || cur.deleted || viewDay > todayKey()) return;
-    const n = cnt(cur, viewDay), T = tgt(cur);
-    haptic();
-    if (n >= T) {
-      if (T === 1) tapHabit(cur, 0, t);           // обычная галочка — второе нажатие снимает
-      else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
-    } else tapHabit(cur, n + 1, t);
+  bindGestures(t, {
+    tap: () => {
+      const cur = S.habits.get(h.id);
+      if (!cur || cur.deleted || viewDay > todayKey()) return;
+      const n = cnt(cur, viewDay), T = tgt(cur);
+      haptic();
+      if (n >= T) {
+        if (T === 1) tapHabit(cur, 0, t);           // обычная галочка — второе нажатие снимает
+        else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
+      } else tapHabit(cur, n + 1, t);
+    },
+    dbl: () => { haptic(); openHabit(h.id); },
+    hold: (x, y) => startDrag(t, $('hgrid'), '.tile:not(.add)', x, y, (from, to, ids) => moveHabit(ids[from], ids[to], to > from)),
   });
 }
 
-// Удержание пальца на задаче/привычке ≥ 1 с — редактирование
-const LONG_MS = 1000;
-function bindLong(node, fn) {
-  let timer = null, long = false;
-  const cancel = () => clearTimeout(timer);
-  node.addEventListener('pointerdown', () => { long = false; cancel(); timer = setTimeout(() => { long = true; haptic(); fn(); }, LONG_MS); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => node.addEventListener(ev, cancel));
+/* ---------- Жесты: 1 нажатие, 2 нажатия, удержание (перетаскивание) ---------- */
+const DBL_MS = 260, HOLD_MS = 450;
+function bindGestures(node, { tap, dbl, hold }) {
+  let holdT = null, tapT = null, sx = 0, sy = 0, swallow = false;
+  const stopHold = () => { clearTimeout(holdT); holdT = null; };
+  node.addEventListener('pointerdown', e => {
+    if (e.button > 0 || DRAG) return;
+    sx = e.clientX; sy = e.clientY; swallow = false; stopHold();
+    holdT = setTimeout(() => {
+      holdT = null; swallow = true;
+      clearTimeout(tapT); tapT = null;
+      hold(sx, sy);
+    }, HOLD_MS);
+  });
+  // Палец поехал до удержания — это прокрутка, не перетаскивание
+  node.addEventListener('pointermove', e => { if (holdT && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) stopHold(); });
+  node.addEventListener('pointerup', stopHold);
+  node.addEventListener('pointercancel', stopHold);
   node.addEventListener('contextmenu', e => e.preventDefault());
-  // клик после удержания не должен ставить/снимать галочку
-  node.addEventListener('click', e => { if (long) { long = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  node.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (swallow) { swallow = false; return; }
+    if (tapT) { clearTimeout(tapT); tapT = null; dbl(e); return; }
+    tapT = setTimeout(() => { tapT = null; tap(); }, DBL_MS);
+  }, true);
+}
+
+// Перетаскивание в списке: элемент едет за пальцем, остальные раздвигаются
+let DRAG = null;
+function startDrag(node, list, sel, x, y, onDrop) {
+  const items = [...list.querySelectorAll(sel)].filter(i => i.parentNode === list);
+  const from = items.indexOf(node);
+  if (from < 0 || items.length < 2) { node.classList.remove('shake'); void node.offsetWidth; node.classList.add('shake'); return; }
+  haptic();
+  const main = $('main');
+  const rects = items.map(i => i.getBoundingClientRect());
+  const h = rects[from].height;
+  const gap = Math.max(0, rects[1].top - rects[0].bottom);
+  const ids = items.map(i => i.dataset.id);
+  DRAG = { y0: y, y, st0: main.scrollTop, to: from, raf: 0 };
+  node.style.transition = 'none';
+  node.classList.add('dragging');
+  items.forEach(i => { if (i !== node) i.classList.add('shifting'); });
+  const update = () => {
+    const D = DRAG; if (!D) return;
+    const dy = (D.y - D.y0) + (main.scrollTop - D.st0);
+    node.style.transform = `translateY(${dy}px) scale(1.03)`;
+    const c = rects[from].top + h / 2 + dy;
+    let to = from;
+    for (let j = from + 1; j < items.length; j++) if (c > rects[j].top + rects[j].height / 2) to = j;
+    for (let j = from - 1; j >= 0; j--) if (c < rects[j].top + rects[j].height / 2) to = j;
+    if (to !== D.to) { D.to = to; haptic(); }
+    items.forEach((it, j) => {
+      if (j === from) return;
+      const sh = from < j && j <= to ? -(h + gap) : (to <= j && j < from ? h + gap : 0);
+      it.style.transform = sh ? `translateY(${sh}px)` : '';
+    });
+  };
+  const loop = () => {
+    if (!DRAG) return;
+    const r = main.getBoundingClientRect();
+    if (DRAG.y < r.top + 60) main.scrollTop -= 8;
+    else if (DRAG.y > r.bottom - 70) main.scrollTop += 8;
+    update();
+    DRAG.raf = requestAnimationFrame(loop);
+  };
+  const move = e => { if (DRAG) { DRAG.y = e.clientY; update(); } };
+  const end = () => {
+    const D = DRAG; if (!D || D.ending) return;
+    D.ending = true;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    cancelAnimationFrame(D.raf);
+    const to = D.to;
+    const fin = to > from ? rects[to].bottom - rects[from].bottom : to < from ? rects[to].top - rects[from].top : 0;
+    node.style.transition = 'transform .16s ease';
+    node.style.transform = `translateY(${fin}px)`;
+    setTimeout(() => {
+      DRAG = null;
+      list.classList.add('noanim');
+      items.forEach(i => { i.style.transition = 'none'; i.style.transform = ''; i.classList.remove('dragging', 'shifting'); });
+      if (to !== from) onDrop(from, to, ids);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        items.forEach(i => { i.style.transition = ''; });
+        list.classList.remove('noanim');
+      }));
+    }, 170);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  DRAG.raf = requestAnimationFrame(loop);
+}
+// Пока тащим — страница не прокручивается пальцем
+document.addEventListener('touchmove', e => { if (DRAG) e.preventDefault(); }, { passive: false });
+
+// Новый порядок привычек: переставляем в полном списке (на экране могут быть не все)
+function moveHabit(id, refId, after) {
+  const all = liveHabits();
+  const moving = all.find(x => x.id === id);
+  if (!moving || id === refId) return;
+  const rest = all.filter(x => x.id !== id);
+  const k = rest.findIndex(x => x.id === refId);
+  if (k < 0) return;
+  rest.splice(after ? k + 1 : k, 0, moving);
+  const list = [];
+  rest.forEach((x, i) => { if (x.order !== i) list.push(['habits', { ...x, order: i }]); });
+  const p = save(list);
+  renderToday();
+  return p;
+}
+// Новый порядок задач дня
+function moveTask(ids, from, to) {
+  const order = ids.slice();
+  const [m] = order.splice(from, 1);
+  order.splice(to, 0, m);
+  const list = [];
+  order.forEach((id, i) => { const t = S.tasks.get(id); if (t && t.order !== i) list.push(['tasks', { ...t, order: i }]); });
+  const p = save(list);
+  renderToday();
+  return p;
 }
 
 async function tapHabit(h, n, tileEl) {
@@ -969,7 +1082,7 @@ function renderHabitGrid() {
   const shown = new Set();
   hs.forEach((h, i) => {
     let t = tiles.get(h.id);
-    if (!t) { t = makeTile(); bindTile(t, h); tiles.set(h.id, t); }
+    if (!t) { t = makeTile(); t.dataset.id = h.id; bindTile(t, h); tiles.set(h.id, t); }
     fillTile(t, h, viewDay, today);
     if (grid.children[i] !== t) grid.insertBefore(t, grid.children[i] || null);
     shown.add(h.id);
@@ -993,12 +1106,16 @@ function renderTasks() {
     const tags = [];
     if (t.time) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
     if (!t.done && t.date < today) tags.push(el('span', { class: 'tag late', text: 'з ' + shortDate(t.date) }));
-    const row = el('div', { class: 'task' + (t.done ? ' done' : '') },
-      el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано', onclick: e => toggleTask(t.id, row, e) }, el('i', { text: '✓' })),
-      el('button', { class: 'body', onclick: () => openTask(t.id) },
+    const row = el('div', { class: 'task' + (t.done ? ' done' : ''), 'data-id': t.id },
+      el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано' }, el('i', { text: '✓' })),
+      el('button', { class: 'body' },
         el('span', { class: 't', text: t.title }),
         tags.length ? el('span', { class: 'tags' }, tags) : null));
-    bindLong(row, () => openTask(t.id));
+    bindGestures(row, {
+      tap: () => toggleTask(t.id, row),
+      dbl: () => { haptic(); openTask(t.id); },
+      hold: (x, y) => startDrag(row, box, '.task', x, y, (from, to, ids) => moveTask(ids, from, to)),
+    });
     box.append(row);
   }
   if (!list.length && viewDay < today) box.append(el('div', { class: 'empty-line', text: '· · ·' }));
@@ -1035,6 +1152,11 @@ async function addTask() {
   renderToday();
 }
 $('addTask').addEventListener('click', addTask);
+// Нажатие на фон (или на что угодно вне строки «Нова задача») — выйти из ввода, клавиатура прячется
+$('main').addEventListener('pointerdown', e => {
+  const a = document.activeElement;
+  if (a && a.id === 'newTask' && !e.target.closest('#addRow')) a.blur();
+});
 $('newTask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTask(); } });
 
 function renderToday() {
