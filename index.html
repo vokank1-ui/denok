@@ -6,9 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Деньок">
+<meta name="apple-mobile-web-app-title" content="Day 1">
 <meta name="theme-color" content="#0f0f12">
-<title>Деньок</title>
+<title>Day 1</title>
 <link rel="apple-touch-icon" id="touchIcon" href="">
 <link rel="icon" type="image/png" id="favIcon" href="">
 <style>
@@ -115,6 +115,22 @@
   .tile.shake { animation: shake .35s; }
   @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .tile.add { border: 2px dashed var(--line); background: transparent; color: var(--muted); justify-content: center; min-height: 140px; font-size: 32px; }
+  .tile .mark { display: none; }
+
+  /* «Сьогодні»: привычки — длинные строки по одной в ряд, справа кружок-галочка */
+  .hgrid.rows { grid-template-columns: 1fr; gap: 8px; }
+  .hgrid.rows .tile { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 14px; row-gap: 1px;
+    align-items: center; padding: 10px 14px 10px 10px; border-radius: 20px; text-align: left; }
+  .hgrid.rows .tile:active { transform: scale(.98); }
+  .hgrid.rows .tile .ring { width: 54px; height: 54px; grid-row: 1 / span 2; }
+  .hgrid.rows .tile .emo { font-size: 25px; }
+  .hgrid.rows .tile .nm { grid-column: 2; grid-row: 1; align-self: end; text-align: left; padding: 0; font-size: 16px; }
+  .hgrid.rows .tile .meta { grid-column: 2; grid-row: 2; align-self: start; min-height: 17px; }
+  .hgrid.rows .tile .mark { display: flex; grid-column: 3; grid-row: 1 / span 2; }
+  .tile .mark i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center;
+    font-style: normal; font-size: 16px; font-weight: 900; color: transparent; transition: background .25s, border-color .25s, color .25s; }
+  .tile.done .mark i { background: var(--c); border-color: var(--c); color: #111; animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
+  .hgrid.rows .tile.add { display: flex; min-height: 64px; font-size: 28px; }
 
   /* ---------- Задачи ---------- */
   .tasks { display: flex; flex-direction: column; gap: 8px; }
@@ -136,6 +152,18 @@
   .addrow input { flex: 1; }
   .addrow button { width: 52px; border-radius: 14px; background: var(--accent); color: #111; font-size: 26px; font-weight: 700; flex-shrink: 0; }
   .empty-line { color: var(--muted); text-align: center; padding: 14px 0 4px; font-size: 26px; letter-spacing: 6px; }
+
+  /* ---------- История дня: что и когда выполнено ---------- */
+  .log { background: var(--panel); border-radius: 18px; padding: 4px 0; }
+  .log .e { display: flex; align-items: center; gap: 12px; padding: 9px 14px; }
+  .log .e.new { animation: slideIn .3s ease; }
+  .log .e + .e { border-top: 1px solid var(--line); }
+  .log .tm { flex-shrink: 0; min-width: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .log .tm small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+  .log .em { width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 17px;
+    background: var(--panel2); background: color-mix(in srgb, var(--c) 26%, var(--panel)); }
+  .log .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log .x { flex-shrink: 0; color: var(--muted); font-size: 13px; }
 
   /* ---------- Список привычек ---------- */
   .hrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 18px; background: var(--panel); margin-bottom: 8px; text-align: left; }
@@ -231,6 +259,17 @@
   .heat .ml { font-size: 10px; color: var(--muted); white-space: nowrap; line-height: 12px; }
   .heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 6px; font-size: 11px; color: var(--muted); }
   .heat-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .heat-legend .sum { margin-right: auto; color: var(--text); }
+  .heat.year { gap: 2px; }
+  .heat.year i { border-radius: 2px; }
+  .heat.year i.future { box-shadow: none; }
+  .heat.year .ml { align-self: center; line-height: 1; }
+  .range-ctl { display: flex; align-items: center; gap: 10px; }
+  .range-ctl .seg { flex: 1; }
+  .ynav { display: flex; align-items: center; gap: 4px; }
+  .ynav b { min-width: 44px; text-align: center; }
+  .ynav button { width: 36px; height: 42px; border-radius: 11px; background: var(--panel); font-size: 20px; color: var(--text); }
+  .ynav button:disabled { opacity: .3; }
 
   /* ---------- Тост, конфетти ---------- */
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
@@ -278,7 +317,7 @@
       </div>
 
       <h2 class="sec">Звички <span class="n" id="hCount"></span></h2>
-      <div class="hgrid" id="hgrid"></div>
+      <div class="hgrid rows" id="hgrid"></div>
 
       <h2 class="sec">Задачі <span class="n" id="tCount"></span></h2>
       <div class="tasks" id="tlist"></div>
@@ -286,11 +325,16 @@
         <input class="text" id="newTask" placeholder="Нова задача" maxlength="200" autocomplete="off" enterkeyhint="done">
         <button id="addTask" aria-label="Додати задачу">＋</button>
       </div>
+
+      <div id="logBox" class="hidden">
+        <h2 class="sec">Історія <span class="n" id="logCount"></span></h2>
+        <div class="log" id="log"></div>
+      </div>
     </section>
 
     <!-- ===== Звички ===== -->
     <section class="view hidden" id="vHabits">
-      <div id="hlist"></div>
+      <div class="hgrid" id="hlist"></div>
       <button class="btn-wide accent" id="newHabit">＋ Нова звичка</button>
 
       <button class="dev-toggle" id="devToggle">⚙ Налаштування розробника ▸</button>
@@ -405,7 +449,7 @@
 
 <script>
 /* =====================================================================
-   Деньок — привычки, задачи, статистика.
+   Day 1 (раньше «Деньок») — привычки, задачи, статистика.
    Данные — в IndexedDB на устройстве. Три хранилища (у каждой записи id и updated):
      habits: { id, created, updated, name, emoji, color, target, sched: 'daily'|'days'|'weekly',
                days: [0..6] (0 = понедельник), perWeek, start: 'YYYY-MM-DD', order }
@@ -550,8 +594,26 @@ const tomb = id => ({ id, deleted: true });
    Привычки: расписание, отметки, серии
    ===================================================================== */
 const COLORS = ['#ff9eb5', '#ffb38a', '#ffd966', '#b5e48c', '#7ee0c3', '#8ecbff', '#b3a6ff', '#f0a6ff'];
-const EMOJIS = ['💧', '🏃', '🧘', '📚', '🥗', '😴', '🦷', '💊', '🚶', '🏋️', '✍️', '🎸', '🧠', '☀️', '🌙', '🍎',
-  '🚿', '🧹', '📵', '💻', '🗣️', '🎨', '🐶', '🌱', '☕', '🚭', '🛏️', '❤️', '⭐', '🎧', '💰', '🧴'];
+// Быстрый выбор эмодзи для привычки — по группам (порядок в сетке такой же)
+const EMOJIS = [
+  // вода, еда, напитки
+  '💧', '🚰', '🥤', '🍵', '☕', '🥛', '🍎', '🍌', '🍓', '🥑', '🥦', '🥕', '🥗', '🍳', '🥣', '🍽️', '🍬', '🍔', '🍺', '🍷',
+  // спорт и движение
+  '🏃', '🚶', '🏋️', '💪', '🤸', '🧘', '🚴', '🏊', '⚽', '🏀', '🎾', '🥊', '🧗', '🏓', '🛹', '👟',
+  // тело, здоровье, сон
+  '😴', '🛏️', '🌙', '☀️', '⏰', '💊', '🩺', '🦷', '🪥', '🧴', '🧼', '🚿', '🛁', '💆', '💅', '🪒', '🚭', '📵', '⚖️', '❤️',
+  // голова, учёба, языки
+  '🧠', '📚', '📖', '✍️', '📝', '📓', '🎓', '🗣️', '🌍', '🔤', '♟️', '🧩', '🙏', '🕯️', '😊', '💭',
+  // работа, деньги, планы
+  '💻', '⌨️', '💼', '📈', '📊', '💰', '💵', '🏦', '📧', '📞', '📅', '🎯', '✅', '⏳',
+  // дом и быт
+  '🧹', '🧺', '🧽', '🗑️', '🛒', '🔧', '🌱', '🪴', '🐶', '🐱', '🚗',
+  // хобби и отдых
+  '🎸', '🎹', '🎨', '📷', '🎮', '🎧', '🎬', '🧶', '✈️', '🏕️',
+  // люди
+  '👨‍👩‍👧', '💬', '🤝', '🎁', '💌',
+  // разное
+  '⭐', '🔥', '🏆', '⚡', '🍀', '🌈', '🎉', '💎'];
 
 const liveHabits = () => [...S.habits.values()].filter(h => !h.deleted)
   .sort((a, b) => (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0));
@@ -674,8 +736,14 @@ function schedText(h) {
   return 'Щодня';
 }
 
+// times — моменты каждого нажатия (для «Історії»): +1 добавляет время, −1 убирает последнее
 async function setCount(h, d, n) {
-  const list = [['marks', { id: mkey(h.id, d), h: h.id, d, n }]];
+  const old = S.marks.get(mkey(h.id, d));
+  const oldN = old && !old.deleted ? (Number(old.n) || 0) : 0;
+  let times = old && Array.isArray(old.times) ? old.times.slice(0, oldN) : [];
+  if (n > oldN) { const now = Date.now(); for (let i = oldN; i < n; i++) times.push(now); }
+  else times = times.slice(0, n);
+  const list = [['marks', { id: mkey(h.id, d), h: h.id, d, n, times }]];
   if (d < hStart(h)) list.push(['habits', { ...h, start: d }]);   // отметили день раньше старта — старт сдвигаем
   await save(list);
 }
@@ -810,7 +878,7 @@ function makeTile() {
   const t = el('button', { class: 'tile' });
   t.innerHTML = `<div class="ring"><svg viewBox="0 0 64 64"><circle class="fill" cx="32" cy="32" r="25"/>` +
     `<circle class="trk" cx="32" cy="32" r="28"/><circle class="arc" cx="32" cy="32" r="28"/></svg>` +
-    `<span class="emo"></span></div><div class="nm"></div><div class="meta"></div>`;
+    `<span class="emo"></span></div><div class="nm"></div><div class="meta"></div><span class="mark"><i>✓</i></span>`;
   const arc = t.querySelector('.arc');
   arc.style.strokeDasharray = RING_C;
   arc.style.strokeDashoffset = RING_C;
@@ -933,8 +1001,8 @@ async function toggleTask(id, row, e) {
     const r = row.querySelector('.chk i').getBoundingClientRect();
     burst(r.left + r.width / 2, r.top + r.height / 2, ['#ffc83d', '#ff9eb5', '#8ecbff'], 10, 50);
   }
-  await save([['tasks', { ...t, done, doneOn: done ? viewDay : null }]]);
-  renderHero(); renderWeek();
+  await save([['tasks', { ...t, done, doneOn: done ? viewDay : null, doneAt: done ? Date.now() : null }]]);
+  renderHero(); renderWeek(); renderLog();
   clearTimeout(taskRerender);
   taskRerender = setTimeout(() => { if (tab === 'today') renderTasks(); }, 450);
 }
@@ -956,6 +1024,56 @@ function renderToday() {
   renderHabitGrid();
   renderTasks();
   renderHero();
+  renderLog();
+}
+
+/* ---------- История дня: что и во сколько выполнено ----------
+   Берётся из уже сохранённых данных, поэтому видна за любой прошлый день.
+   Отметки, сделанные до появления этой функции, показываются по времени последнего изменения. */
+function dayLog(d) {
+  const out = [];
+  for (const m of S.marks.values()) {
+    if (m.deleted || m.d !== d || !(m.n > 0)) continue;
+    const h = S.habits.get(m.h);
+    if (!h || h.deleted) continue;
+    const T = tgt(h);
+    const times = Array.isArray(m.times) && m.times.length ? m.times.slice(0, m.n) : null;
+    if (times) times.forEach((t, i) => out.push({ t, h, x: T > 1 ? `${i + 1}/${T}` : '' }));
+    else out.push({ t: m.updated || 0, h, x: T > 1 ? `${m.n}/${T}` : '' });
+  }
+  for (const t of liveTasks()) {
+    if (!t.done || (t.doneOn || t.date) !== d) continue;
+    out.push({ t: t.doneAt || t.updated || 0, task: t });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+let logShown = { day: null, keys: new Set() };   // что уже было на экране — чтобы анимировать только новые строки
+function renderLog() {
+  const list = dayLog(viewDay);
+  $('logBox').classList.toggle('hidden', !list.length);
+  $('logCount').textContent = list.length || '';
+  const box = $('log');
+  box.innerHTML = '';
+  const sameDay = logShown.day === viewDay;
+  const keys = new Set();
+  for (const e of list) {
+    const key = (e.task ? 't' + e.task.id : 'h' + e.h.id + e.x) + '|' + e.t;
+    keys.add(key);
+    const fresh = sameDay && !logShown.keys.has(key);
+    const dt = new Date(e.t);
+    const tm = el('span', { class: 'tm', text: e.t ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}` : '—' });
+    // Отметили задним числом (в другой день) — показываем и дату нажатия
+    if (e.t && dkey(dt) !== viewDay) tm.append(el('small', { text: shortDate(dkey(dt)) }));
+    const cls = 'e' + (fresh ? ' new' : '');
+    if (e.task) {
+      box.append(el('div', { class: cls, style: '--c:#ffc83d' }, tm, el('span', { class: 'em', text: '✅' }), el('span', { class: 'nm', text: e.task.title })));
+    } else {
+      box.append(el('div', { class: cls, style: `--c:${e.h.color}` }, tm, el('span', { class: 'em', text: e.h.emoji || '⭐' }),
+        el('span', { class: 'nm', text: e.h.name }), e.x ? el('span', { class: 'x', text: e.x }) : null));
+    }
+  }
+  logShown = { day: viewDay, keys };
 }
 
 /* =====================================================================
@@ -1000,18 +1118,24 @@ $('tsDelete').addEventListener('click', async () => {
 /* =====================================================================
    Экран «Звички» и лист привычки
    ===================================================================== */
+// Вкладка «Звички»: большие квадраты по два в ряд. Кольцо — прогресс за сегодня, нажатие — настройки привычки.
 function renderHabitList() {
   const box = $('hlist');
   box.innerHTML = '';
+  const today = todayKey();
   for (const h of liveHabits()) {
-    const extra = tgt(h) > 1 ? ` · ${tgt(h)} ${plural(tgt(h), 'раз', 'рази', 'разів')} на день` : '';
-    box.append(el('button', { class: 'hrow', style: `--c:${h.color}`, onclick: () => openHabit(h.id) },
-      el('span', { class: 'badge', text: h.emoji || '⭐' }),
-      el('span', { class: 'txt' }, el('b', { text: h.name }), el('small', { text: schedText(h) + extra })),
-      el('span', { class: 'go', text: '›' })));
+    const t = makeTile();
+    fillTile(t, h, today, today);
+    t.classList.remove('rest', 'locked');
+    const meta = t.querySelector('.meta');
+    meta.innerHTML = '';
+    meta.append(el('span', { text: schedText(h) + (tgt(h) > 1 ? ` · ×${tgt(h)}` : '') }));
+    t.setAttribute('aria-label', 'Налаштувати: ' + h.name);
+    t.addEventListener('click', () => openHabit(h.id));
+    box.append(t);
   }
   renderBackupInfo();
-  $('ver').textContent = `Деньок ${VERSION}`;
+  $('ver').textContent = `Day 1 · ${VERSION}`;
 }
 
 let ed = null;            // черновик привычки
@@ -1180,9 +1304,65 @@ function renderStats() {
   chart.append(bars, labels);
   box.append(chart);
 
-  // Карточка на каждую привычку
+  // Карточка на каждую привычку + переключатель «4 місяці / Рік»
   box.append(el('h2', { class: 'sec', text: 'Звички' }));
+  const thisYear = Number(today.slice(0, 4));
+  const firstYear = Math.min(thisYear, ...hs.map(h => Number(hStart(h).slice(0, 4))));
+  statsYear = Math.min(thisYear, Math.max(firstYear, statsYear || thisYear));
+  const seg = el('div', { class: 'seg' },
+    el('button', { class: statsRange === 'months' ? 'active' : '', text: '4 місяці', onclick: () => setStatsRange('months') }),
+    el('button', { class: statsRange === 'year' ? 'active' : '', text: 'Рік', onclick: () => setStatsRange('year') }));
+  const ctl = el('div', { class: 'range-ctl' }, seg);
+  if (statsRange === 'year') {
+    ctl.append(el('div', { class: 'ynav' },
+      el('button', { 'aria-label': 'Попередній рік', text: '‹', disabled: statsYear <= firstYear, onclick: () => { statsYear--; renderStats(); } }),
+      el('b', { text: statsYear }),
+      el('button', { 'aria-label': 'Наступний рік', text: '›', disabled: statsYear >= thisYear, onclick: () => { statsYear++; renderStats(); } })));
+  }
+  box.append(ctl);
   for (const h of hs) box.append(habitCard(h, today));
+}
+
+let statsRange = localStorage.getItem('denok-stats-range') === 'year' ? 'year' : 'months';
+let statsYear = null;
+function setStatsRange(r) {
+  statsRange = r;
+  localStorage.setItem('denok-stats-range', r);
+  const y = $('main').scrollTop;
+  renderStats();
+  $('main').scrollTop = y;
+}
+
+// Одна клеточка тепловой карты
+function heatCell(h, d, today, card, pos) {
+  const on = h.sched === 'weekly' ? d >= hStart(h) : onSchedule(h, d);
+  const f = frac(h, d);
+  const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: pos });
+  if (f > 0) cell.style.background = `color-mix(in srgb, ${h.color} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
+  const label = `${WD[wd(d)]} ${shortDate(d)} · ${cnt(h, d)}/${tgt(h)}`;
+  cell.addEventListener('click', () => showTip(card, cell, label));
+  cell.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(card, cell, label); });
+  cell.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+  return cell;
+}
+
+// Год: строки — месяцы, клеточки — дни 1…31
+function yearHeat(h, today, card) {
+  const y = statsYear;
+  const heat = el('div', { class: 'heat year', style: 'grid-template-columns:22px repeat(31,1fr)' });
+  let doneDays = 0;
+  for (let m = 0; m < 12; m++) {
+    heat.append(el('span', { class: 'ml', style: `grid-column:1;grid-row:${m + 1}`, text: MON[m] }));
+    const days = new Date(y, m + 1, 0).getDate();
+    for (let i = 1; i <= days; i++) {
+      const d = `${y}-${pad(m + 1)}-${pad(i)}`;
+      const pos = `grid-column:${i + 1};grid-row:${m + 1}`;
+      if (d > today) { heat.append(el('i', { class: 'off future', style: pos })); continue; }
+      if (isDone(h, d)) doneDays++;
+      heat.append(heatCell(h, d, today, card, pos));
+    }
+  }
+  return { heat, doneDays };
 }
 
 function habitCard(h, today) {
@@ -1195,6 +1375,12 @@ function habitCard(h, today) {
       el('div', {}, el('b', { text: '🏆 ' + bestStreak(h, today) }), el('small', { text: 'рекорд' })),
       el('div', {}, el('b', { text: pctText(habitPct(h, weekStart(today), today)) }), el('small', { text: 'тиждень' })),
       el('div', {}, el('b', { text: pctText(habitPct(h, monthStart(today), today)) }), el('small', { text: 'місяць' }))));
+
+  if (statsRange === 'year') {
+    const { heat, doneDays } = yearHeat(h, today, card);
+    card.append(heat, heatLegend(h, `${statsYear}: виконано ${doneDays} ${plural(doneDays, 'день', 'дні', 'днів')}`));
+    return card;
+  }
 
   // Тепловая карта: колонки — недели, строки — дни (пн…нд). Насыщенность цвета = сколько выполнено.
   const heat = el('div', { class: 'heat', style: `grid-template-columns:repeat(${HEAT_WEEKS},1fr);grid-template-rows:12px repeat(7,auto)` });
@@ -1211,27 +1397,24 @@ function habitCard(h, today) {
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i);
       if (d > today) continue;
-      const on = h.sched === 'weekly' ? d >= hStart(h) : onSchedule(h, d);
-      const f = frac(h, d);
-      const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: `grid-column:${w + 1};grid-row:${i + 2}` });
-      if (f > 0) cell.style.background = `color-mix(in srgb, ${h.color} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
-      const label = `${WD[i]} ${shortDate(d)} · ${cnt(h, d)}/${tgt(h)}`;
-      cell.addEventListener('click', () => showTip(card, cell, label));
-      cell.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(card, cell, label); });
-      cell.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
-      heat.append(cell);
+      heat.append(heatCell(h, d, today, card, `grid-column:${w + 1};grid-row:${i + 2}`));
     }
   }
-  card.append(heat);
-  const lg = el('div', { class: 'heat-legend' }, '0 ');
+  card.append(heat, heatLegend(h, ''));
+  return card;
+}
+
+// Подпись под картой: итог слева, шкала цвета справа
+function heatLegend(h, summary) {
+  const lg = el('div', { class: 'heat-legend' });
+  lg.append(el('span', { class: 'sum', text: summary }), '0 ');
   for (const p of [0, .4, .7, 1]) {
     const s = el('i');
     s.style.background = p ? `color-mix(in srgb, ${h.color} ${Math.round(30 + 70 * p)}%, var(--panel2))` : 'var(--panel2)';
     lg.append(s);
   }
   lg.append(' ' + tgt(h));
-  card.append(lg);
-  return card;
+  return lg;
 }
 
 let tipEl = null, tipTimer = null;
@@ -1541,7 +1724,7 @@ $('importInput').addEventListener('change', async e => {
   if (!file) return;
   let data;
   try { data = JSON.parse(await file.text()); } catch { toast('Це не файл бекапу (не читається як JSON)'); return; }
-  if (!data || data.app !== APP) { toast('Це не файл бекапу «Деньок»'); return; }
+  if (!data || data.app !== APP) { toast('Це не файл бекапу «Day 1»'); return; }
   const n = k => Object.keys(data[k] || {}).length;
   if (!confirm(`У файлі: звичок ${n('habits')}, задач ${n('tasks')}, відміток ${n('marks')}.\nОб’єднати з тим, що є тут? Новіші зміни перемагають, нічого не зникне.`)) return;
   try {
