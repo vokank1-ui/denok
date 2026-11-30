@@ -107,6 +107,9 @@
   .tile .meta { display: flex; gap: 8px; font-size: 13px; color: var(--muted); min-height: 18px; }
   .tile.done { background: color-mix(in srgb, var(--c) 24%, var(--panel)); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
   .tile.done .fill { opacity: .22; }
+  /* Чёрная (минималистичная) привычка: прогресс рисуем светлым, чтобы был виден */
+  .tile.mono { border-color: #2a2a31; }
+  .tile.mono .arc { stroke: var(--text); }
   .tile.done .meta { color: var(--text); }
   .tile.rest { opacity: .5; }
   .tile.locked { opacity: .35; pointer-events: none; }
@@ -141,6 +144,7 @@
   .chk i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center;
     font-style: normal; font-size: 15px; font-weight: 900; color: transparent; transition: background .2s, border-color .2s, color .2s; }
   .task.done .chk i { background: var(--accent); border-color: var(--accent); color: #111; animation: pop .4s cubic-bezier(.3,1.8,.5,1); }
+  .task, .tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .task .body { flex: 1; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
   .task .t { align-self: flex-start; max-width: 100%; word-break: break-word;
     background: linear-gradient(var(--muted), var(--muted)) no-repeat 0 55% / 0% 2px; transition: background-size .3s ease, color .3s; }
@@ -208,6 +212,8 @@
   .colors { display: flex; flex-wrap: wrap; gap: 10px; }
   .colors button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); transition: transform .15s; }
   .colors button.active { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c); transform: scale(1.05); }
+  .colors button.blk { border: 2px solid #4a4a56; }
+  .colors button.blk.active { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
   .stepper { display: flex; align-items: center; gap: 10px; }
   .stepper button { width: 48px; height: 48px; border-radius: 14px; background: var(--panel); font-size: 24px; font-weight: 700; }
   .stepper b { min-width: 48px; text-align: center; font-size: 22px; }
@@ -593,7 +599,10 @@ const tomb = id => ({ id, deleted: true });
 /* =====================================================================
    Привычки: расписание, отметки, серии
    ===================================================================== */
-const COLORS = ['#ff9eb5', '#ffb38a', '#ffd966', '#b5e48c', '#7ee0c3', '#8ecbff', '#b3a6ff', '#f0a6ff'];
+const BLACK = '#000000', GREEN = '#b5e48c';
+// Чёрная привычка после выполнения становится зелёной
+const doneCol = c => (c === BLACK ? GREEN : c);
+const COLORS = [BLACK, '#ff9eb5', '#ffb38a', '#ffd966', '#b5e48c', '#7ee0c3', '#8ecbff', '#b3a6ff', '#f0a6ff'];
 // Быстрый выбор эмодзи для привычки — по группам (порядок в сетке такой же)
 const EMOJIS = [
   // вода, еда, напитки
@@ -886,7 +895,9 @@ function makeTile() {
 }
 function fillTile(t, h, d, today = todayKey()) {
   const n = cnt(h, d), T = tgt(h), f = Math.min(1, n / T);
-  t.style.setProperty('--c', h.color || COLORS[0]);
+  const col = h.color || COLORS[0];
+  t.style.setProperty('--c', n >= T ? doneCol(col) : col);
+  t.classList.toggle('mono', col === BLACK && n < T);
   t.querySelector('.arc').style.strokeDashoffset = RING_C * (1 - f);
   t.querySelector('.emo').textContent = h.emoji || '⭐';
   t.querySelector('.nm').textContent = h.name || '';
@@ -908,14 +919,8 @@ function bindTile(t, h) {
   const cancel = () => clearTimeout(timer);
   t.addEventListener('pointerdown', () => {
     long = false; cancel();
-    // Долгое нажатие — убрать одну отметку
-    timer = setTimeout(() => {
-      long = true;
-      const cur = S.habits.get(h.id);
-      const n = cnt(cur, viewDay);
-      if (n > 0) { haptic(); tapHabit(cur, n - 1, t); }
-      else { t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
-    }, 500);
+    // Удержание 1 с — открыть редактирование привычки
+    timer = setTimeout(() => { long = true; haptic(); openHabit(h.id); }, LONG_MS);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => t.addEventListener(ev, cancel));
   t.addEventListener('contextmenu', e => e.preventDefault());
@@ -932,6 +937,18 @@ function bindTile(t, h) {
   });
 }
 
+// Удержание пальца на задаче/привычке ≥ 1 с — редактирование
+const LONG_MS = 1000;
+function bindLong(node, fn) {
+  let timer = null, long = false;
+  const cancel = () => clearTimeout(timer);
+  node.addEventListener('pointerdown', () => { long = false; cancel(); timer = setTimeout(() => { long = true; haptic(); fn(); }, LONG_MS); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => node.addEventListener(ev, cancel));
+  node.addEventListener('contextmenu', e => e.preventDefault());
+  // клик после удержания не должен ставить/снимать галочку
+  node.addEventListener('click', e => { if (long) { long = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
 async function tapHabit(h, n, tileEl) {
   const before = isDone(h, viewDay);
   const p = setCount(h, viewDay, n);   // в памяти меняется сразу, запись на диск — следом
@@ -939,7 +956,7 @@ async function tapHabit(h, n, tileEl) {
   renderToday();
   if (!before && n >= tgt(h)) {
     const r = tileEl.querySelector('.ring').getBoundingClientRect();
-    burst(r.left + r.width / 2, r.top + r.height / 2, [h.color || COLORS[0], '#ffffff', '#ffc83d'], 14, 70);
+    burst(r.left + r.width / 2, r.top + r.height / 2, [doneCol(h.color || COLORS[0]), '#ffffff', '#ffc83d'], 14, 70);
   }
   await p;
 }
@@ -981,6 +998,7 @@ function renderTasks() {
       el('button', { class: 'body', onclick: () => openTask(t.id) },
         el('span', { class: 't', text: t.title }),
         tags.length ? el('span', { class: 'tags' }, tags) : null));
+    bindLong(row, () => openTask(t.id));
     box.append(row);
   }
   if (!list.length && viewDay < today) box.append(el('div', { class: 'empty-line', text: '· · ·' }));
@@ -1069,7 +1087,7 @@ function renderLog() {
     if (e.task) {
       box.append(el('div', { class: cls, style: '--c:#ffc83d' }, tm, el('span', { class: 'em', text: '✅' }), el('span', { class: 'nm', text: e.task.title })));
     } else {
-      box.append(el('div', { class: cls, style: `--c:${e.h.color}` }, tm, el('span', { class: 'em', text: e.h.emoji || '⭐' }),
+      box.append(el('div', { class: cls, style: `--c:${doneCol(e.h.color)}` }, tm, el('span', { class: 'em', text: e.h.emoji || '⭐' }),
         el('span', { class: 'nm', text: e.h.name }), e.x ? el('span', { class: 'x', text: e.x }) : null));
     }
   }
@@ -1144,10 +1162,9 @@ let editHabitId = null;
 function openHabit(id = null) {
   const h = id ? S.habits.get(id) : null;
   editHabitId = id;
-  const used = new Set(liveHabits().map(x => x.color));
   const usedE = new Set(liveHabits().map(x => x.emoji));
   ed = h ? { ...h, days: [...(h.days || [])] }
-    : { name: '', emoji: EMOJIS.find(e => !usedE.has(e)) || '⭐', color: COLORS.find(c => !used.has(c)) || COLORS[0], target: 1, sched: 'daily', days: [0, 1, 2, 3, 4], perWeek: 3 };
+    : { name: '', emoji: EMOJIS.find(e => !usedE.has(e)) || '⭐', color: BLACK, target: 1, sched: 'daily', days: [0, 1, 2, 3, 4], perWeek: 3 };
   if (!ed.days.length) ed.days = [0, 1, 2, 3, 4];
   $('hsTitle').textContent = h ? 'Звичка' : 'Нова звичка';
   $('hsName').value = ed.name || '';
@@ -1165,6 +1182,7 @@ function renderHabitForm() {
   pv.innerHTML = '';
   const t = makeTile();
   t.style.setProperty('--c', ed.color);
+  t.classList.toggle('mono', ed.color === BLACK);
   t.querySelector('.emo').textContent = ed.emoji || '⭐';
   t.querySelector('.nm').textContent = ed.name || '…';
   t.querySelector('.arc').style.strokeDashoffset = RING_C * (1 - 1 / Math.max(2, tgt(ed)));
@@ -1177,7 +1195,7 @@ function renderHabitForm() {
 
   const cs = $('hsColors');
   cs.innerHTML = '';
-  for (const c of COLORS) cs.append(el('button', { class: c === ed.color ? 'active' : '', style: `--c:${c}`, 'aria-label': 'Колір', onclick: () => { ed.color = c; renderHabitForm(); } }));
+  for (const c of COLORS) cs.append(el('button', { class: (c === ed.color ? 'active' : '') + (c === BLACK ? ' blk' : ''), style: `--c:${c}`, 'aria-label': 'Колір', onclick: () => { ed.color = c; renderHabitForm(); } }));
 
   $('tgVal').textContent = tgt(ed);
   $('tgUnit').textContent = plural(tgt(ed), 'раз', 'рази', 'разів');
@@ -1338,7 +1356,7 @@ function heatCell(h, d, today, card, pos) {
   const on = h.sched === 'weekly' ? d >= hStart(h) : onSchedule(h, d);
   const f = frac(h, d);
   const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: pos });
-  if (f > 0) cell.style.background = `color-mix(in srgb, ${h.color} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
+  if (f > 0) cell.style.background = `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
   const label = `${WD[wd(d)]} ${shortDate(d)} · ${cnt(h, d)}/${tgt(h)}`;
   cell.addEventListener('click', () => showTip(card, cell, label));
   cell.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(card, cell, label); });
@@ -1367,7 +1385,7 @@ function yearHeat(h, today, card) {
 
 function habitCard(h, today) {
   const unit = h.sched === 'weekly' ? 'тиж.' : 'дн.';
-  const card = el('div', { class: 'hcard', style: `--c:${h.color}` },
+  const card = el('div', { class: 'hcard', style: `--c:${doneCol(h.color)}` },
     el('div', { class: 'hd' }, el('span', { class: 'badge', text: h.emoji || '⭐' }), el('b', { text: h.name }),
       el('small', { style: 'color:var(--muted);font-size:12px', text: schedText(h) })),
     el('div', { class: 'nums' },
@@ -1410,7 +1428,7 @@ function heatLegend(h, summary) {
   lg.append(el('span', { class: 'sum', text: summary }), '0 ');
   for (const p of [0, .4, .7, 1]) {
     const s = el('i');
-    s.style.background = p ? `color-mix(in srgb, ${h.color} ${Math.round(30 + 70 * p)}%, var(--panel2))` : 'var(--panel2)';
+    s.style.background = p ? `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * p)}%, var(--panel2))` : 'var(--panel2)';
     lg.append(s);
   }
   lg.append(' ' + tgt(h));
@@ -1453,7 +1471,7 @@ function burst(x, y, colors, n = 12, dist = 60) {
 }
 function celebrate() {
   const r = $('hero').getBoundingClientRect();
-  const cols = [...COLORS, '#ffffff'];
+  const cols = [...COLORS.filter(c => c !== BLACK), '#ffffff'];
   burst(r.left + 66, r.top + r.height / 2, cols, 26, 130);
   setTimeout(() => burst(r.left + r.width * .7, r.top + r.height / 2, cols, 18, 110), 160);
   haptic();
