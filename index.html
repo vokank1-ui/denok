@@ -316,15 +316,15 @@
         </div>
       </div>
 
-      <h2 class="sec">Звички <span class="n" id="hCount"></span></h2>
-      <div class="hgrid rows" id="hgrid"></div>
-
       <h2 class="sec">Задачі <span class="n" id="tCount"></span></h2>
       <div class="tasks" id="tlist"></div>
       <div class="addrow" id="addRow">
         <input class="text" id="newTask" placeholder="Нова задача" maxlength="200" autocomplete="off" enterkeyhint="done">
         <button id="addTask" aria-label="Додати задачу">＋</button>
       </div>
+
+      <h2 class="sec">Звички <span class="n" id="hCount"></span></h2>
+      <div class="hgrid rows" id="hgrid"></div>
 
       <div id="logBox" class="hidden">
         <h2 class="sec">Історія <span class="n" id="logCount"></span></h2>
@@ -1572,11 +1572,18 @@ function b64dec(b) {
 }
 
 // Один проход: 'done' или 'retry' (кто-то записал раньше нас)
+let syncBranch = null, lastCommit = null;   // «отпечаток» версии на GitHub после нашей последней синхронизации
+async function headCommit(branch) {
+  try { const r = await ghJson(`/git/ref/heads/${branch}`); return (r && r.object && r.object.sha) || null; }
+  catch (e) { if (e.status === 404 || e.status === 409) return null; throw e; }   // пустой репозиторий
+}
 async function syncOnce() {
   const repo = await ghJson('');
   syncPublicWarn = !repo.private;
+  syncBranch = repo.default_branch || 'main';
+  const head = await headCommit(syncBranch);
   let sha = null, data = null;
-  const r = await gh('/contents/data.json');
+  const r = await gh('/contents/data.json' + (head ? `?ref=${head}` : ''));
   if (r.status !== 404) {           // 404 — файла ещё нет (или репозиторий пустой)
     const j = await (await ghCheck(r)).json();
     sha = j.sha;
@@ -1587,27 +1594,44 @@ async function syncOnce() {
     if (!data || data.app !== APP) throw new Error('У репозиторії лежить чужий data.json. Обери інший репозиторій.');
   }
   if (await mergeIn(data)) refreshAfterSync();
-  if (!needPush(data)) return 'done';
+  if (!needPush(data)) { lastCommit = head; return 'done'; }
   const body = { message: 'sync', content: b64enc(JSON.stringify(snapshot())) };
   if (sha) body.sha = sha;
+  if (syncBranch) body.branch = syncBranch;
   const put = await gh('/contents/data.json', { method: 'PUT', body });
   if (put.status === 409 || put.status === 422) return 'retry';
-  await ghCheck(put);
+  const pj = await (await ghCheck(put)).json().catch(() => ({}));
+  lastCommit = (pj.commit && pj.commit.sha) || null;
   return 'done';
 }
 
-function scheduleSync(delay = 2000) {
+// Любое изменение → отправка через 1 секунду (несколько быстрых нажатий уходят одним разом)
+function scheduleSync(delay = 1000) {
   if (!syncCfg()) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, delay);
 }
-async function runSync() {
+
+/* Пока приложение открыто — раз в 30 с проверяем, не поменялось ли что-то на GitHub
+   (например, отметка с телефона). Проверка — один крошечный запрос «какая сейчас версия»;
+   весь файл скачивается, только если версия другая. */
+const POLL_MS = 30000;
+async function pollRemote() {
+  if (document.visibilityState !== 'visible' || !navigator.onLine || !syncCfg() || syncing || !syncBranch || !lastCommit) return;
+  try {
+    if ((await headCommit(syncBranch)) !== lastCommit) runSync(true);
+  } catch {}   // ошибки тихой проверки не показываем — их покажет обычная синхронизация
+}
+setInterval(pollRemote, POLL_MS);
+
+// quiet — фоновая проверка: без крутящегося значка
+async function runSync(quiet = false) {
   clearTimeout(syncTimer);
   if (!syncCfg()) return;
   if (syncing) { syncAgain = true; return; }
   if (!navigator.onLine) { setSyncStatus('error', 'Немає інтернету — синхронізую, коли з’явиться.'); return; }
   syncing = true;
-  setSyncStatus('busy');
+  if (quiet !== true) setSyncStatus('busy');
   try {
     let tries = 0;
     while ((await syncOnce()) === 'retry') {
