@@ -384,7 +384,7 @@
     <!-- ===== Покупки ===== -->
     <section class="view hidden" id="vShop">
       <div class="addrow" id="shopRow">
-        <input class="text" id="newItem" placeholder="Що купити" maxlength="300" autocomplete="off" enterkeyhint="done">
+        <input class="text" id="newItem" placeholder="Що купити" maxlength="300" autocomplete="off" autocorrect="on" spellcheck="true" autocapitalize="sentences" enterkeyhint="done">
         <button class="mic" id="micBtn" aria-label="Надиктувати">🎤</button>
         <button id="addItem" aria-label="Додати">＋</button>
       </div>
@@ -467,6 +467,7 @@
     <input class="text" id="isName" maxlength="200" autocomplete="off">
     <label class="field">Значок</label>
     <div class="emojis" id="isEmojis"></div>
+    <button class="btn-wide" id="isJunk">Це не покупка — більше не додавати</button>
     <button class="btn-wide danger" id="isDelete">Видалити</button>
   </div></div>
 </div>
@@ -1370,6 +1371,8 @@ const NUM = /^(\d+([.,]\d+)?|один|одна|одне|два|дві|две|т�
 const UNIT = /^(кг|кіло\S*|кило\S*|г|гр|грам\S*|л|літр\S*|литр\S*|мл|шт|штук\S*|пачк\S*|упаков\S*|банк\S*|пляшк\S*|бутыл\S*|десят\S*|ящик\S*|пакет\S*)$/i;
 const PREP = /^(для|з|із|зі|без|на|в|у|до|по|с|со|от|від)$/i;
 const ADJ = /(ий|ій|ый|ой|ая|яя|ое|ее|ые|ие|ого|ої|их|ых|(льн|чн|бн|зн|тн|рн|жн|ськ|цьк|зьк|ов|ев)(а|е|і|ые|ая|ое))$/i;
+// Существительные с окончанием прилагательного — не клеим к следующему слову
+const NOUN_ADJ = /^(мороженое|морожене|пирожн\S*|шампанськ\S*|шампанск\S*|напій|напої)$/i;
 function splitWords(chunk) {
   const toks = chunk.split(/\s+/).filter(Boolean);
   const groups = [];
@@ -1380,36 +1383,146 @@ function splitWords(chunk) {
     const nextUnitEnds = isNum && i + 2 === toks.length && UNIT.test(toks[i + 1] || '');
     if (!last || (!glue && !isUnit && !isPrep && !nextUnitEnds)) groups.push([tok]);
     else last.push(tok);
-    glue = isNum || isPrep || (isUnit && i + 1 < toks.length && !NUM.test(toks[i + 1])) || (ADJ.test(tok) && i + 1 < toks.length);
+    glue = isNum || isPrep || (isUnit && i + 1 < toks.length && !NUM.test(toks[i + 1])) || (ADJ.test(tok) && !NOUN_ADJ.test(tok) && i + 1 < toks.length);
   });
   return groups.map(g => g.join(' '));
 }
-function parseItems(text, byWords = false) {
+function parseItems(text, byWords = false, withInfo = false) {
   const out = [];
-  const chunks = String(text).replace(/\s+(і|й|та|и|а також|також|плюс|ще)\s+/gi, ',').split(/[,;.!?\n]+/);
+  const chunks = String(text).replace(/(^|\s)(і|и)?\s*(так\s+далі|так\s+далее|т\.\s*д\.?|тд)(?=\s|$|[,.;!?])/gi, ',')
+    .replace(/\s+(і|й|та|и|а також|також|плюс|ще)\s+/gi, ',').split(/[,;.!?\n]+/);
   for (let c of chunks) {
     c = c.trim();
     for (let k = 0; k < 3; k++) c = c.replace(FILLER, '');
     if (!c) continue;
     for (const w of byWords ? splitWords(c) : [c]) {
-      const name = w.trim().replace(/\s+/g, ' ');
-      if (name) out.push(name.charAt(0).toUpperCase() + name.slice(1));
+      const c = cleanItem(w.trim().replace(/\s+/g, ' '));
+      if (!c) continue;
+      const name = c.name.charAt(0).toUpperCase() + c.name.slice(1);
+      if (withInfo) out.push({ name, from: c.from }); else out.push(name);
     }
   }
   return out;
 }
 
+
+/* ---------- Словарь покупок: исправление ошибок и фильтр лишних слов (без интернета) ---------- */
+const LEX_UK = `молоко кефір ряжанка йогурт йогурти сметана вершки сир сирок бринза моцарела пармезан фета творог масло маргарин яйце яйця яєць
+хліб батон багет лаваш булка булочка булочки тост тости круасан піта сухарі хлібці печиво пряники вафлі торт тістечко тістечка цукерки шоколад
+батончик морозиво морозиво зефір мармелад халва мед варення джем цукор сіль спеції кориця ваніль сода дріжджі борошно крупа гречка рис пшоно
+булгур кускус вівсянка пластівці мюслі манка макарони спагеті локшина вермішель горох квасоля сочевиця нут кукурудза картопля морква буряк
+цибуля часник капуста броколі огірок огірки помідор помідори томати перець кабачок баклажан гарбуз редиска салат шпинат кріп петрушка зелень
+селера імбир гриби печериці яблуко яблука груша груші банан банани апельсин апельсини мандарин мандарини лимон лимони лайм грейпфрут ківі ананас
+манго персик персики абрикос абрикоси слива сливи вишня черешня полуниця малина чорниця ягоди виноград кавун диня гранат фініки родзинки курага
+чорнослив горіхи арахіс мигдаль фундук насіння м'ясо свинина яловичина телятина баранина курка курятина філе стегна крильця гомілки індичка качка
+фарш котлети пельмені вареники сосиски сардельки ковбаса шинка бекон сало паштет риба лосось форель оселедець скумбрія тунець хек минтай креветки
+кальмари ікра крабові консерви шпроти олія оливки маслини майонез кетчуп гірчиця соус оцет хрін аджика кава чай какао вода мінералка сік соки
+компот морс лимонад кола пиво вино горілка коньяк віскі шампанське енергетик квас напій напої чипси сухарики попкорн снеки крекери піца суші
+бургер шаурма хумус тофу папір туалетний серветки рушники мило шампунь бальзам гель крем дезодорант зубна паста щітка бритва станки прокладки
+тампони підгузки вата порошок кондиціонер ополіскувач засіб губки губка ганчірка пакети пакет фольга плівка пергамент сміття мішки батарейки
+лампочка лампочки свічки сірники запальничка корм наповнювач ліки таблетки вітаміни бинт пластир сигарети стіки`;
+const LEX_RU = `молоко кефир ряженка йогурт йогурты сметана сливки сыр сырок творог брынза масло маргарин яйца яйцо хлеб батон багет лаваш булка булочка
+булочки тосты круассан сухари хлебцы печенье пряники вафли торт пирожное пирожные конфеты шоколад батончик мороженое мороженко зефир мармелад
+халва мед варенье джем сахар соль перец специи корица ваниль сода дрожжи мука крупа гречка рис пшено булгур кускус овсянка хлопья мюсли манка
+макароны спагетти лапша вермишель горох фасоль чечевица нут кукуруза картошка картофель морковь свекла лук чеснок капуста брокколи огурцы огурец
+помидоры помидор томаты кабачок баклажан тыква редиска салат шпинат укроп петрушка зелень сельдерей имбирь грибы шампиньоны яблоки яблоко груша
+груши банан бананы апельсины апельсин мандарины лимон лимоны лайм киви ананас манго персики абрикосы сливы вишня черешня клубника малина черника
+ягоды виноград арбуз дыня гранат финики изюм курага чернослив орехи арахис миндаль фундук семечки мясо свинина говядина телятина баранина курица
+филе бедра крылышки голени индейка утка фарш котлеты пельмени вареники сосиски сардельки колбаса ветчина бекон сало паштет рыба лосось форель
+селедка скумбрия тунец хек минтай креветки кальмары икра крабовые консервы шпроты оливки маслины майонез кетчуп горчица соус уксус хрен кофе чай
+какао вода минералка сок соки компот морс лимонад кола пиво вино водка коньяк виски шампанское энергетик квас напиток напитки чипсы сухарики
+попкорн крекеры пицца суши хумус тофу бумага туалетная салфетки полотенца мыло шампунь бальзам гель крем дезодорант зубная паста щетка бритва
+прокладки подгузники вата порошок кондиционер средство губки тряпка пакеты фольга пленка мусора мешки батарейки лампочка лампочки свечи спички
+зажигалка корм наполнитель лекарства таблетки витамины бинт пластырь сигареты стики`;
+// Слова-«мусор» из речи: из них покупка не создаётся
+const STOP = new Set(`ну та і й и а о ой ось от вот це цей ця ці то это этот эта эти так ага угу мм ммм ем эм е э хм короче типа тіпа значить значит
+ладно добре окей ок все всё усе давай давайте потім потом там тут ще еще ещё щось що что слухай слушай дивись смотри бачиш видишь просто вообще
+взагалі мабуть наверное може можно можна далі далее наприклад например якийсь якась якісь какой какая какие тоже теж також я ти ты ми мы він вона
+он она вони они мені мне нам вже уже зараз сейчас сьогодні сегодня завтра раз блін блин треба потрібно нужно надо купити купи купить взяти візьми
+возьми будь ласка пожалуйста ну-ну отак отже итак ещё`.split(/\s+/));
+const normW = w => w.toLowerCase().replace(/ё/g, 'е').replace(/[’ʼ`]/g, "'");
+const LEX = [...new Set((LEX_UK + ' ' + LEX_RU).split(/\s+/).filter(Boolean).map(normW))];
+const LEX_SET = new Set(LEX);
+const ENDINGS = ['', 'а', 'я', 'у', 'ю', 'и', 'і', 'ї', 'е', 'є', 'о', 'ів', 'ей', 'ок', 'ом', 'ем', 'ою', 'ам', 'ям', 'ах', 'ях', 'ами', 'ями', 'ки', 'ку', 'ь'];
+const VOWELS = /[аяуюиіїеєоьйы]$/;
+
+// Обучение (на этом устройстве): мусорные слова, знакомые слова, свои исправления
+const LEARN_KEY = 'denok-shop-learn';
+let LEARN = (() => { try { return JSON.parse(localStorage.getItem(LEARN_KEY)) || {}; } catch { return {}; } })();
+LEARN.junk = LEARN.junk || {}; LEARN.known = LEARN.known || {}; LEARN.fix = LEARN.fix || {};
+const saveLearn = () => { try { localStorage.setItem(LEARN_KEY, JSON.stringify(LEARN)); } catch {} };
+const isJunkName = n => (LEARN.junk[normW(n)] || 0) >= 2;
+function learnKnown(name) { for (const w of normW(name).split(/\s+/)) if (/^[а-яіїєґ']{3,}$/.test(w)) LEARN.known[w] = 1; saveLearn(); }
+
+// Слово похоже на словарное (с другим окончанием: «яблук», «молока», «хліба»)
+function knownWord(w) {
+  if (LEX_SET.has(w) || LEARN.known[w]) return true;
+  for (const d of LEX) {
+    for (let k = 0; k <= 2 && k < d.length - 2; k++) {
+      const cut = d.slice(d.length - k);
+      if (k && !VOWELS.test(cut)) break;
+      const stem = d.slice(0, d.length - k);
+      if (w.startsWith(stem) && ENDINGS.includes(w.slice(stem.length))) return true;
+    }
+  }
+  return false;
+}
+// Расстояние Дамерау—Левенштейна с ранним выходом
+function editDist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let pp = null, p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + 1);
+      c.push(v); if (v < best) best = v;
+    }
+    if (best > max) return max + 1;
+    pp = p; p = c;
+  }
+  return p[b.length];
+}
+// Исправить одно слово (только кириллица, не прилагательное, не число/единица/предлог)
+function fixWord(w) {
+  const n = normW(w);
+  if (n.length < 4 || !/^[а-яіїєґ']+$/.test(n) || NUM.test(n) || UNIT.test(n) || PREP.test(n) || STOP.has(n) || ADJ.test(n) || knownWord(n)) return w;
+  const max = n.length <= 5 ? 1 : n.length <= 8 ? 2 : 3;
+  let best = null, bestD = max + 1, tie = false;
+  for (const d of [...LEX, ...Object.keys(LEARN.known)]) {
+    const dist = editDist(n, d, max);
+    if (dist < bestD) { best = d; bestD = dist; tie = false; } else if (dist === bestD && d !== best) tie = true;
+  }
+  return best && !tie ? best : w;
+}
+// Имя покупки: убрать мусор по краям, исправить ошибки. Возвращает null, если это не покупка.
+function cleanItem(name) {
+  const fixed = LEARN.fix[normW(name)];
+  if (fixed) return { name: fixed, from: null };
+  let toks = name.split(/\s+/).filter(Boolean);
+  const drop = t => STOP.has(normW(t)) || PREP.test(t);
+  while (toks.length && drop(toks[0])) toks.shift();
+  while (toks.length && drop(toks[toks.length - 1])) toks.pop();
+  toks = toks.filter(t => !STOP.has(normW(t)));
+  if (!toks.length || toks.every(t => !/[a-zа-яіїєґ0-9]/i.test(t))) return null;
+  const out = toks.map(fixWord).join(' ');
+  if (isJunkName(out) || isJunkName(name)) return null;
+  return { name: out, from: normW(out) !== normW(toks.join(' ')) ? toks.join(' ') : null };
+}
+
 const liveItems = () => [...S.items.values()].filter(x => !x.deleted);
 async function addItems(text, byWords = false) {
-  const names = parseItems(text, byWords);
-  if (!names.length) return 0;
+  const got = parseItems(text, byWords, true);
+  if (!got.length) { if (String(text).trim()) toast('Тут немає покупок'); return 0; }
   const now = Date.now();
   const top = Math.max(0, ...liveItems().map(x => Number(x.order) || 0));
-  await save(names.map((name, i) => ['items', { id: newId(), created: now + i, name, emoji: itemEmoji(name), done: false, doneAt: null, order: top + 1 + i }]));
+  await save(got.map((g, i) => ['items', { id: newId(), created: now + i, name: g.name, src: g.from || null, emoji: itemEmoji(g.name), done: false, doneAt: null, order: top + 1 + i }]));
   haptic();
   renderShop();
-  if (names.length > 1) toast(`Додано: ${names.length}`);
-  return names.length;
+  const fixes = got.filter(g => g.from).map(g => `${g.from} → ${g.name}`);
+  if (fixes.length) toast('Виправлено: ' + fixes.join(', '));
+  else if (got.length > 1) toast(`Додано: ${got.length}`);
+  return got.length;
 }
 async function addItemFromInput() {
   const text = $('newItem').value;
@@ -1494,6 +1607,7 @@ async function toggleItem(id, tileEl) {
     tileEl.classList.remove('pop'); void tileEl.offsetWidth; tileEl.classList.add('pop');
     if (done) { const r = tileEl.querySelector('.ring').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, [GREEN, '#ffffff', '#ffc83d'], 12, 60); }
   }
+  if (done) learnKnown(it.name);
   await save([['items', { ...it, done, doneAt: done ? Date.now() : null }]]);
   clearTimeout(shopRerender);
   shopRerender = setTimeout(() => { if (tab === 'shop') renderShop(); }, 450);
@@ -1539,15 +1653,36 @@ $('isSave').addEventListener('click', async () => {
   if (!it) return closeItem();
   const name = $('isName').value.trim().replace(/\s+/g, ' ');
   if (!name) { toast('Впиши, що купити'); return; }
-  await save([['items', { ...it, name, emoji: editItemEmoji || itemEmoji(name) }]]);
+  if (normW(name) !== normW(it.name)) {
+    LEARN.fix[normW(it.src || it.name)] = name;            // в следующий раз — сразу так
+    if (it.src) LEARN.fix[normW(it.name)] = name;
+    learnKnown(name);
+  }
+  await save([['items', { ...it, name, src: null, emoji: editItemEmoji || itemEmoji(name) }]]);
   closeItem();
   render();
 });
 $('isDelete').addEventListener('click', async () => {
   if (!editItemId) return;
+  const it = S.items.get(editItemId);
+  if (it && !it.done && Date.now() - it.created < 10 * 60 * 1000) {
+    for (const k of new Set([normW(it.name), normW(it.src || it.name)])) LEARN.junk[k] = (LEARN.junk[k] || 0) + 1;
+    saveLearn();
+  }
   await save([['items', tomb(editItemId)]]);
   closeItem();
   render();
+});
+$('isJunk').addEventListener('click', async () => {
+  const it = S.items.get(editItemId);
+  if (!it) return closeItem();
+  for (const k of new Set([normW(it.name), normW(it.src || it.name)])) LEARN.junk[k] = 2;
+  for (const w of normW(it.name).split(/\s+/)) delete LEARN.known[w];
+  saveLearn();
+  await save([['items', tomb(it.id)]]);
+  closeItem();
+  render();
+  toast(`«${it.name}» більше не додаватиметься`);
 });
 
 /* ---------- Диктовка: говоришь «яйця, хліб, борошно» — получаются три покупки ---------- */
