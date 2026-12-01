@@ -164,6 +164,29 @@
   .shop-hint { color: var(--muted); font-size: 13px; margin: 6px 2px 0; min-height: 0; }
   .shop-hint:empty { display: none; }
   .swipeable { touch-action: pan-y; }
+  /* Цілі */
+  #goalView { z-index: 9; }
+  .goals { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+  .gcard { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: 20px; background: var(--panel); text-align: left; }
+  .gcard .badge { background: var(--panel2); }
+  .gcard .txt { flex: 1; min-width: 0; }
+  .gcard .txt b { display: block; font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gcard .txt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .gcard .prog { flex-shrink: 0; text-align: right; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .gcard .prog b { color: var(--text); font-size: 15px; }
+  .gempty { color: var(--muted); text-align: center; padding: 26px 10px 8px; }
+  .gdesc { color: var(--muted); margin: 6px 2px 0; white-space: pre-wrap; }
+  .gdesc:empty { display: none; }
+  h2.sec .sec-add { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; background: var(--panel); color: var(--accent); font-size: 20px; font-weight: 700; }
+  .gv-empty { color: var(--muted); font-size: 14px; padding: 4px 2px; }
+  .muted-c { color: var(--muted); text-align: center; margin-top: 22px; }
+  .picklist { display: flex; flex-direction: column; gap: 8px; }
+  .pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; background: var(--panel); text-align: left; }
+  .pick .ck { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; color: transparent; }
+  .pick.on .ck { background: var(--accent); border-color: var(--accent); color: #111; }
+  .pick .pt { flex: 1; min-width: 0; }
+  .pick .pt small { display: block; color: var(--muted); font-size: 12px; }
+  textarea.text { resize: none; height: auto; padding-top: 12px; padding-bottom: 12px; line-height: 1.4; font: inherit; }
     .empty-line { color: var(--muted); text-align: center; padding: 14px 0 4px; font-size: 26px; letter-spacing: 6px; }
 
   /* ---------- История дня: что и когда выполнено ---------- */
@@ -217,6 +240,7 @@
   .chips button.active { border-color: var(--accent); color: var(--accent); }
   .emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
   .emojis button { height: 44px; border-radius: 12px; font-size: 24px; background: var(--panel); }
+  .emojis button.more { grid-column: 1 / -1; font-size: 15px; font-weight: 600; color: var(--muted); }
   .emojis button.active { background: var(--panel2); box-shadow: inset 0 0 0 2px var(--accent); }
   .colors { display: flex; flex-wrap: wrap; gap: 10px; }
   .colors button { width: 40px; height: 40px; border-radius: 50%; background: var(--c); transition: transform .15s; }
@@ -342,6 +366,7 @@
 
       <h2 class="sec">Звички <span class="n" id="hCount"></span></h2>
       <div class="hgrid rows" id="hgrid"></div>
+      <button class="btn-wide" id="newHabit">＋ Нова звичка</button>
 
       <div id="logBox" class="hidden">
         <h2 class="sec">Історія <span class="n" id="logCount"></span></h2>
@@ -350,12 +375,16 @@
     </section>
 
     <!-- ===== Звички ===== -->
-    <section class="view hidden" id="vHabits">
-      <div class="hgrid" id="hlist"></div>
-      <button class="btn-wide accent" id="newHabit">＋ Нова звичка</button>
+    <section class="view hidden" id="vGoals">
+      <div class="goals" id="glist"></div>
+      <button class="btn-wide accent" id="newGoal">＋ Нова ціль</button>
 
       <button class="dev-toggle" id="devToggle">⚙ Налаштування розробника ▸</button>
       <div id="devBox" class="hidden">
+        <div class="box">
+          <p><b>Звички на «Сьогодні»</b></p>
+          <div class="seg" id="layoutSeg"><button data-v="rows">▤ Смужки</button><button data-v="tiles">▦ Квадрати</button></div>
+        </div>
         <div class="box">
           <p><b>Синхронізація</b></p>
           <p class="small" id="syncInfo"></p>
@@ -405,7 +434,7 @@
 
   <nav class="tabbar">
     <button id="tabToday" class="active"><span class="ic">☀️</span>Сьогодні</button>
-    <button id="tabHabits"><span class="ic">✨</span>Звички</button>
+    <button id="tabGoals"><span class="ic">🎯</span>Цілі</button>
     <button id="tabShop"><span class="ic">🛒</span>Покупки</button>
     <button id="tabStats"><span class="ic">📊</span>Статистика</button>
   </nav>
@@ -457,6 +486,55 @@
 </div>
 
 <!-- ===== Задача: изменить ===== -->
+<!-- Ціль: перегляд (под остальными листами — z-index 9) -->
+<div class="sheet" id="goalView">
+  <div class="sheet-head">
+    <button class="left" id="gvBack">‹ Цілі</button>
+    <h3 id="gvTitle"></h3>
+    <button class="right" id="gvEdit">Змінити</button>
+  </div>
+  <div class="sheet-body"><div>
+    <p class="gdesc" id="gvDesc"></p>
+    <h2 class="sec">Звички <span class="n" id="gvHC"></span><button class="sec-add" id="gvAddH" aria-label="Додати звичку">＋</button></h2>
+    <div class="hgrid rows" id="gvHabits"></div>
+    <h2 class="sec">Задачі <span class="n" id="gvTC"></span><button class="sec-add" id="gvAddT" aria-label="Додати задачу">＋</button></h2>
+    <div class="tasks" id="gvTasks"></div>
+    <button class="dev-toggle" id="gvDoneToggle"></button>
+    <div id="gvDoneBox" class="hidden">
+      <h2 class="sec">Виконані <span class="n" id="gvDC"></span><button class="sec-add" id="gvAddD" aria-label="Додати виконану задачу">＋</button></h2>
+      <div class="tasks" id="gvDone"></div>
+    </div>
+    <p class="small muted-c">Два натискання — змінити. Провести вліво — прибрати з цілі (сама задача чи звичка залишиться).</p>
+  </div></div>
+</div>
+<!-- Ціль: назва, опис, значок -->
+<div class="sheet" id="goalSheet">
+  <div class="sheet-head">
+    <button class="left" id="gsCancel">Скасувати</button>
+    <h3 id="gsTitle">Ціль</h3>
+    <button class="right" id="gsSave">Зберегти</button>
+  </div>
+  <div class="sheet-body"><div>
+    <label class="field" for="gsName">Ціль</label>
+    <input class="text" id="gsName" maxlength="120" autocomplete="off" placeholder="Наприклад: пробігти марафон">
+    <label class="field" for="gsDesc">Коротко: чого хочу досягти</label>
+    <textarea class="text" id="gsDesc" maxlength="600" rows="3"></textarea>
+    <label class="field">Значок</label>
+    <div class="emojis" id="gsEmojis"></div>
+    <button class="btn-wide danger" id="gsDelete">Видалити ціль</button>
+  </div></div>
+</div>
+<!-- Вибір задач / звичок для цілі -->
+<div class="sheet" id="pickSheet">
+  <div class="sheet-head">
+    <button class="left" id="pkCancel">Скасувати</button>
+    <h3 id="pkTitle"></h3>
+    <button class="right" id="pkDone">Готово</button>
+  </div>
+  <div class="sheet-body"><div>
+    <div class="picklist" id="pkList"></div>
+  </div></div>
+</div>
 <div class="sheet" id="itemSheet">
   <div class="sheet-head">
     <button class="left" id="isCancel">Скасувати</button>
@@ -512,13 +590,17 @@
 const APP = 'denok';
 const VERSION = '1.0';
 const DB_NAME = 'denok-db';
-const KINDS = ['habits', 'tasks', 'marks', 'items'];   // items — список покупок
-const S = { habits: new Map(), tasks: new Map(), marks: new Map(), items: new Map() };
+const KINDS = ['habits', 'tasks', 'marks', 'items', 'goals'];   // items — покупки, goals — цели
+// Вид привычек на «Сьогодні» (Налаштування розробника) и открытая цель
+const HABIT_LAYOUT_KEY = 'denok-habit-layout';
+const habitLayout = () => localStorage.getItem(HABIT_LAYOUT_KEY) === 'tiles' ? 'tiles' : 'rows';
+let gvId = null, gvDoneOpen = false;
+const S = { habits: new Map(), tasks: new Map(), marks: new Map(), items: new Map(), goals: new Map() };
 let db = null;
 
 function openDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);   // v2: + items (покупки)
+    const req = indexedDB.open(DB_NAME, 3);   // v2: + items (покупки), v3: + goals (цели)
     req.onupgradeneeded = () => {
       const d = req.result;
       for (const k of KINDS) if (!d.objectStoreNames.contains(k)) d.createObjectStore(k, { keyPath: 'id' });
@@ -835,16 +917,16 @@ let lastToday = todayKey();
 
 function setTab(t) {
   tab = t;
-  for (const [id, v] of [['tabToday', 'today'], ['tabHabits', 'habits'], ['tabShop', 'shop'], ['tabStats', 'stats']]) $(id).classList.toggle('active', v === t);
+  for (const [id, v] of [['tabToday', 'today'], ['tabGoals', 'goals'], ['tabShop', 'shop'], ['tabStats', 'stats']]) $(id).classList.toggle('active', v === t);
   $('vShop').classList.toggle('hidden', t !== 'shop');
   $('vToday').classList.toggle('hidden', t !== 'today');
-  $('vHabits').classList.toggle('hidden', t !== 'habits');
+  $('vGoals').classList.toggle('hidden', t !== 'goals');
   $('vStats').classList.toggle('hidden', t !== 'stats');
   $('main').scrollTop = 0;
   render();
 }
 $('tabToday').addEventListener('click', () => { if (tab === 'today') goDay(todayKey()); else setTab('today'); });
-$('tabHabits').addEventListener('click', () => setTab('habits'));
+$('tabGoals').addEventListener('click', () => setTab('goals'));
 $('tabShop').addEventListener('click', () => setTab('shop'));
 $('tabStats').addEventListener('click', () => setTab('stats'));
 
@@ -863,6 +945,7 @@ $('weekWrap').addEventListener('touchend', e => {
 
 function render() {
   const today = todayKey();
+  if (gvId && $('goalView').classList.contains('open')) renderGoalView();
   if (tab === 'today') {
     const off = Math.round((parseKey(viewDay) - parseKey(today)) / 864e5);
     $('title').textContent = off === 0 ? 'Сьогодні' : off === -1 ? 'Вчора' : off === 1 ? 'Завтра'
@@ -875,7 +958,7 @@ function render() {
     $('backToday').classList.add('hidden');
     $('ttl').classList.remove('clickable');
     $('subtitle').textContent = '';
-    if (tab === 'habits') { $('title').textContent = 'Звички'; renderHabitList(); }
+    if (tab === 'goals') { $('title').textContent = 'Цілі'; renderGoals(); }
     else if (tab === 'shop') { $('title').textContent = 'Покупки'; renderShop(); }
     else { $('title').textContent = 'Статистика'; renderStats(); }
   }
@@ -1174,10 +1257,8 @@ function renderHabitGrid() {
     shown.add(h.id);
   });
   for (const [id, t] of tiles) if (!shown.has(id)) { t.remove(); if (!S.habits.get(id) || S.habits.get(id).deleted) tiles.delete(id); }
-  let add = grid.querySelector('.tile.add');
-  if (!liveHabits().length) {
-    if (!add) grid.append(el('button', { class: 'tile add', 'aria-label': 'Нова звичка', text: '＋', onclick: () => openHabit() }));
-  } else if (add) add.remove();
+  grid.classList.toggle('rows', habitLayout() === 'rows');
+  $('newHabit').classList.toggle('hidden', viewDay < todayKey());
   flipPlay(grid, before);
   const doneN = hs.filter(h => isDone(h, viewDay)).length;
   $('hCount').textContent = hs.length ? `${doneN}/${hs.length}` : '';
@@ -1407,25 +1488,68 @@ let SHOP_EMOJIS = ['🛒', ...new Set(ITEM_EMO.map(x => x[1]))];
 // Голос (byWords): «яйця хліб борошно» без запятых тоже делим по словам,
 // но держим вместе «зубна паста», «2 кг яблук», «сир для піци».
 const FILLER = /^(ну|ще|також|треба|потрібно|нужно|надо|купити|купи|купить|взяти|візьми|возьми|мені|мне|будь ласка|пожалуйста)\s+/i;
-const NUM = /^(\d+([.,]\d+)?|один|одна|одне|два|дві|две|три|чотири|четыре|п'ять|пять|шість|шесть|десять|пів|пол|кілька|несколько|пару|пара)$/i;
+const NUM = /^(\d+([.,]\d+)?|один|одна|одне|одну|два|дві|две|три|чотири|четыре|п'ять|пять|шість|шесть|сім|семь|вісім|восемь|дев'ять|девять|десять|одинадцять|дванадцять|двенадцать|п'ятнадцять|пятнадцать|двадцять|двадцать|тридцять|тридцать|сорок|п'ятдесят|пятьдесят|сто|пів|пол|півтора|полтора|кілька|несколько|пару|пара|дюжину|дюжина|десяток)$/i;
 const UNIT = /^(кг|кіло\S*|кило\S*|г|гр|грам\S*|л|літр\S*|литр\S*|мл|шт|штук\S*|пачк\S*|упаков\S*|банк\S*|пляшк\S*|бутыл\S*|десят\S*|ящик\S*|пакет\S*)$/i;
 const PREP = /^(для|з|із|зі|без|на|в|у|до|по|с|со|от|від)$/i;
 const ADJ = /(ий|ій|ый|ой|ая|яя|ое|ее|ые|ие|ого|ої|их|ых|(льн|чн|бн|зн|тн|рн|жн|ськ|цьк|зьк|ов|ев)(а|е|і|ые|ая|ое))$/i;
 // Существительные с окончанием прилагательного — не клеим к следующему слову
 const NOUN_ADJ = /^(мороженое|морожене|пирожн\S*|шампанськ\S*|шампанск\S*|напій|напої)$/i;
+// Прилагательное в любом падеже (делікатесну, копчена, молочні) — если это не товар из словаря
+const ADJ2 = /(ий|ій|ый|ой|ая|яя|ое|ее|ые|ие|ую|юю|ого|его|ої|ою|их|ых|(н|ськ|цьк|зьк|ов|ев|ч|ж|л|д)(а|у|е|і|ю|я|є))$/i;
+// Согласуется ли прилагательное с существительным перед ним: «ковбасу делікатесну», «сир твердий», «молоко свіже»
+function agree(noun, adj) {
+  const e = noun.slice(-1);
+  if (/[ая]/.test(e)) return /[ая]$/.test(adj);
+  if (/[ую]/.test(e)) return /[ую]$/.test(adj);
+  if (/[оеє]/.test(e)) return /[еє]$/.test(adj);
+  if (/[иіїы]/.test(e)) return /([іїё]|ые|ие)$/.test(adj);
+  return /(ий|ій|ый|ой)$/.test(adj);
+}
+// Голос без запятых: «ковбасу делікатесну хліб 2 кг яблук» → «Ковбасу делікатесну», «Хліб», «2 кг яблук».
+// Вместе держим: число + единица + товар, прилагательное + товар (с любой стороны), товар + бренд/сорт, «сир для піци».
 function splitWords(chunk) {
   const toks = chunk.split(/\s+/).filter(Boolean);
+  const kind = tok => {
+    const n = normW(tok);
+    if (NUM.test(n)) return 'num';
+    if (UNIT.test(n)) return 'unit';
+    if (PREP.test(n)) return 'prep';
+    if (STOP.has(n)) return 'junk';
+    const exact = !!LEARN.known[n] || !!lexMatch(n);
+    if ((ADJ.test(n) && !NOUN_ADJ.test(n)) || (!exact && ADJ2.test(n))) return 'adj';
+    return exact || fuzzyProd(n) ? 'prod' : 'other';      // с ошибкой, но похоже на товар — тоже товар
+  };
+  const K = toks.map(kind);
   const groups = [];
-  let glue = false;                               // следующее слово приклеить к текущей группе
+  let cur = null, glue = false;
+  const start = (tok, g) => { cur = { toks: [tok], prod: false, noun: null }; groups.push(cur); glue = g; };
   toks.forEach((tok, i) => {
-    const last = groups[groups.length - 1];
-    const isNum = NUM.test(tok), isUnit = UNIT.test(tok), isPrep = PREP.test(tok);
-    const nextUnitEnds = isNum && i + 2 === toks.length && UNIT.test(toks[i + 1] || '');
-    if (!last || (!glue && !isUnit && !isPrep && !nextUnitEnds)) groups.push([tok]);
-    else last.push(tok);
-    glue = isNum || isPrep || (isUnit && i + 1 < toks.length && !NUM.test(toks[i + 1])) || (ADJ.test(tok) && !NOUN_ADJ.test(tok) && i + 1 < toks.length);
+    const k = K[i], n = normW(tok), next = K[i + 1];
+    if (k === 'junk') { cur = null; glue = false; return; }           // слово-паразит — граница между покупками
+    if (cur && glue) {
+      cur.toks.push(tok);
+      glue = k === 'num' || k === 'prep' || (k === 'unit' && next && next !== 'num') || (k === 'adj' && !!next);
+    } else if (k === 'num') {
+      // «молоко 2 літри» в конце — количество к предыдущему товару
+      if (cur && cur.noun && next === 'unit' && i + 2 === toks.length) { cur.toks.push(tok); glue = true; }
+      else start(tok, true);
+    } else if (k === 'unit' || k === 'prep') {
+      if (cur) { cur.toks.push(tok); glue = k === 'prep' || (!!next && next !== 'num'); }
+      else start(tok, true);
+    } else if (k === 'adj') {
+      const nx = normW(toks[i + 1] || '');
+      const back = !!(cur && cur.noun && agree(cur.noun, n));
+      const fwd = (next === 'adj' && !back) || ((next === 'prod' || next === 'other') && agree(nx, n));
+      if (fwd) start(tok, true);                                                         // «зубна паста», «білий хліб»
+      else if (cur && cur.noun && agree(cur.noun, n)) { cur.toks.push(tok); glue = false; }   // «ковбасу делікатесну»
+      else if (cur && cur.prod) { cur.toks.push(tok); glue = false; }                   // бренд с «прилагательным» окончанием
+      else start(tok, false);
+    } else if (k === 'other' && cur && cur.prod) {
+      cur.toks.push(tok); glue = false;                                                  // бренд или сорт: «молоко Галичина»
+    } else start(tok, false);
+    if (k === 'prod' || k === 'other') { cur.noun = n; if (k === 'prod') cur.prod = true; }
   });
-  return groups.map(g => g.join(' '));
+  return groups.map(g => g.toks.join(' '));
 }
 function parseItems(text, byWords = false, withInfo = false) {
   const out = [];
@@ -1474,7 +1598,7 @@ function lexMatch(w) {
   for (const d of LEX) {
     for (let k = 0; k <= 2 && k < d.length - 2; k++) {
       const cut = d.slice(d.length - k);
-      if (k && !/^[аяуюиіїеєоьйы]+$/.test(cut)) break;
+      if (k && !(k === 1 ? /^[аяуюиіїеєоьйы]$/ : /^[аяуюиіїеєоы]+$/).test(cut)) break;   // «варенья» ≠ «варена»
       const stem = d.slice(0, d.length - k);
       if (w.startsWith(stem) && ENDINGS.includes(w.slice(stem.length))) return d;
     }
@@ -1509,19 +1633,25 @@ function editDist(a, b, max) {
   return p[b.length];
 }
 // Исправить одно слово (только кириллица, не прилагательное, не число/единица/предлог)
-function fixWord(w) {
-  const n = normW(w);
-  if (n.length < 4 || !/^[а-яіїєґ']+$/.test(n) || NUM.test(n) || UNIT.test(n) || PREP.test(n) || STOP.has(n) || ADJ.test(n) || knownWord(n)) return w;
-  const max = n.length <= 5 ? 1 : n.length <= 8 ? 2 : 3;
-  let best = null, bestD = max + 1, tie = false;
-  for (const d of [...LEX, ...Object.keys(LEARN.known)]) {
-    const dist = editDist(n, d, max);
-    if (dist < bestD) { best = d; bestD = dist; tie = false; } else if (dist === bestD && d !== best) tie = true;
+// Ближайший товар из словаря для слова с ошибкой: { best, tie } или null
+const fuzzyCache = new Map();
+function fuzzyProd(n) {
+  if (fuzzyCache.has(n)) return fuzzyCache.get(n);
+  let res = null;
+  if (n.length >= 4 && /^[а-яіїєґ']+$/.test(n) && !NUM.test(n) && !UNIT.test(n) && !PREP.test(n) && !STOP.has(n) && !ADJ.test(n) && !ADJ2.test(n) && !knownWord(n)) {
+    const max = n.length <= 5 ? 1 : n.length <= 8 ? 2 : 3;
+    let best = null, bestD = max + 1, tie = false;
+    for (const d of [...LEX, ...Object.keys(LEARN.known)]) {
+      const dist = editDist(n, d, max);
+      if (dist < bestD) { best = d; bestD = dist; tie = false; } else if (dist === bestD && d !== best) tie = true;
+    }
+    if (best && ![...STOP].some(j => j.length >= 4 && Math.abs(j.length - n.length) <= bestD && editDist(n, j, bestD) <= bestD)) res = { best, tie };
   }
-  if (!best || tie) return w;
-  for (const j of STOP) if (j.length >= 4 && Math.abs(j.length - n.length) <= bestD && editDist(n, j, bestD) <= bestD) return w;
-  return best;
+  if (fuzzyCache.size > 500) fuzzyCache.clear();
+  fuzzyCache.set(n, res);
+  return res;
 }
+function fixWord(w) { const f = fuzzyProd(normW(w)); return f && !f.tie ? f.best : w; }
 // Имя покупки: убрать мусор по краям, исправить ошибки. Возвращает null, если это не покупка.
 function cleanItem(name) {
   const fixed = LEARN.fix[normW(name)];
@@ -1662,15 +1792,23 @@ $('clearBought').addEventListener('click', async () => {
 
 // Изменить покупку (двойное нажатие)
 let editItemId = null, editItemEmoji = null;
+let itemEmojisAll = false;
 function renderItemEmojis() {
   const box = $('isEmojis');
   box.innerHTML = '';
-  for (const e of SHOP_EMOJIS) box.append(el('button', { class: e === editItemEmoji ? 'active' : '', text: e, onclick: () => { editItemEmoji = e; renderItemEmojis(); } }));
+  let list = SHOP_EMOJIS;
+  if (!itemEmojisAll) {
+    // Сначала — значок, подходящий к названию, и выбранный; потом самые частые
+    const guess = itemEmoji($('isName').value || '');
+    list = [...new Set([editItemEmoji, guess, ...SHOP_EMOJIS].filter(Boolean))].slice(0, 20);
+  }
+  for (const e of list) box.append(el('button', { class: e === editItemEmoji ? 'active' : '', text: e, onclick: () => { editItemEmoji = e; renderItemEmojis(); } }));
+  box.append(el('button', { class: 'more', text: itemEmojisAll ? 'Згорнути ▴' : `Показати всі (${SHOP_EMOJIS.length}) ▾`, onclick: () => { itemEmojisAll = !itemEmojisAll; renderItemEmojis(); } }));
 }
 function openItem(id) {
   const it = S.items.get(id);
   if (!it) return;
-  editItemId = id; editItemEmoji = it.emoji || itemEmoji(it.name);
+  editItemId = id; editItemEmoji = it.emoji || itemEmoji(it.name); itemEmojisAll = false;
   $('isName').value = it.name;
   renderItemEmojis();
   $('itemSheet').classList.add('open');
@@ -1792,26 +1930,6 @@ $('micBtn').addEventListener('click', startMic);
 /* =====================================================================
    Экран «Звички» и лист привычки
    ===================================================================== */
-// Вкладка «Звички»: большие квадраты по два в ряд. Кольцо — прогресс за сегодня, нажатие — настройки привычки.
-function renderHabitList() {
-  const box = $('hlist');
-  box.innerHTML = '';
-  const today = todayKey();
-  for (const h of liveHabits()) {
-    const t = makeTile();
-    fillTile(t, h, today, today);
-    t.classList.remove('rest', 'locked');
-    const meta = t.querySelector('.meta');
-    meta.innerHTML = '';
-    meta.append(el('span', { text: schedText(h) + (tgt(h) > 1 ? ` · ×${tgt(h)}` : '') }));
-    t.setAttribute('aria-label', 'Налаштувати: ' + h.name);
-    t.addEventListener('click', () => openHabit(h.id));
-    box.append(t);
-  }
-  renderBackupInfo();
-  $('ver').textContent = `Day 1 · ${VERSION}`;
-}
-
 let ed = null;            // черновик привычки
 let editHabitId = null;
 
@@ -1919,6 +2037,219 @@ $('hsDelete').addEventListener('click', async () => {
   toast('Звичку видалено');
 });
 $('newHabit').addEventListener('click', () => openHabit());
+
+/* =====================================================================
+   Цілі: что хочу достичь + какие привычки и задачи к этому ведут
+   ===================================================================== */
+function renderLayoutSeg() { for (const b of $('layoutSeg').children) b.classList.toggle('active', b.dataset.v === habitLayout()); }
+$('layoutSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  localStorage.setItem(HABIT_LAYOUT_KEY, b.dataset.v);
+  renderLayoutSeg(); haptic();
+  toast(b.dataset.v === 'rows' ? 'Звички — смужками' : 'Звички — квадратами');
+});
+renderLayoutSeg();
+
+const GOAL_EMOJIS = ['🎯', '🏆', '💪', '🏃', '🏋️', '🧘', '🥗', '💧', '😴', '🚭', '📚', '🧠', '🎓', '🗣️', '✍️', '💰', '📈', '💼', '💻', '🛠️',
+  '🏠', '🚗', '✈️', '🌍', '❤️', '👨‍👩‍👧', '🙏', '🎨', '🎸', '🎹', '📷', '🎬', '⚽', '🚴', '🏊', '🌱', '🧹', '⭐', '🚀', '🔥'];
+const liveGoals = () => [...S.goals.values()].filter(g => !g.deleted).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
+const goalTasks = g => (g.taskIds || []).map(id => S.tasks.get(id)).filter(t => t && !t.deleted);
+const goalHabits = g => (g.habitIds || []).map(id => S.habits.get(id)).filter(h => h && !h.deleted);
+
+function renderGoals() {
+  const box = $('glist');
+  box.innerHTML = '';
+  const gs = liveGoals();
+  if (!gs.length) box.append(el('div', { class: 'gempty', text: 'Тут будуть твої цілі. Додай першу — і прив’язуй до неї звички та задачі.' }));
+  for (const g of gs) {
+    const ts = goalTasks(g), done = ts.filter(t => t.done).length, hs = goalHabits(g);
+    const prog = el('div', { class: 'prog' });
+    if (ts.length) prog.append(el('div', {}, el('b', { text: `${done}/${ts.length}` }), document.createTextNode(' задач')));
+    if (hs.length) prog.append(el('div', { text: `${hs.length} ${plural(hs.length, 'звичка', 'звички', 'звичок')}` }));
+    const card = el('button', { class: 'gcard', 'data-id': g.id },
+      el('span', { class: 'badge', text: g.emoji || '🎯' }),
+      el('span', { class: 'txt' }, el('b', { text: g.name }), g.desc ? el('small', { text: g.desc }) : null),
+      prog);
+    card.addEventListener('click', () => openGoalView(g.id));
+    box.append(card);
+  }
+  renderBackupInfo();
+  $('ver').textContent = `Day 1 · ${VERSION}`;
+}
+function plural(n, one, few, many) {
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+}
+
+// --- Редактирование цели ---
+let editGoalId = null, editGoalEmoji = '🎯';
+function renderGoalEmojis() {
+  const box = $('gsEmojis');
+  box.innerHTML = '';
+  for (const e of GOAL_EMOJIS) box.append(el('button', { class: e === editGoalEmoji ? 'active' : '', text: e, onclick: () => { editGoalEmoji = e; renderGoalEmojis(); } }));
+}
+function openGoal(id = null) {
+  const g = id ? S.goals.get(id) : null;
+  editGoalId = id;
+  editGoalEmoji = (g && g.emoji) || '🎯';
+  $('gsTitle').textContent = g ? 'Ціль' : 'Нова ціль';
+  $('gsName').value = g ? g.name : '';
+  $('gsDesc').value = g ? (g.desc || '') : '';
+  $('gsDelete').classList.toggle('hidden', !g);
+  renderGoalEmojis();
+  $('goalSheet').classList.add('open');
+  if (!g) setTimeout(() => $('gsName').focus(), 300);
+}
+const closeGoal = () => { $('goalSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); };
+$('newGoal').addEventListener('click', () => openGoal());
+$('gsCancel').addEventListener('click', closeGoal);
+$('gsSave').addEventListener('click', async () => {
+  const name = $('gsName').value.trim().replace(/\s+/g, ' ');
+  if (!name) { toast('Впиши ціль'); $('gsName').focus(); return; }
+  const desc = $('gsDesc').value.trim();
+  const old = editGoalId ? S.goals.get(editGoalId) : null;
+  const id = old ? old.id : newId();
+  const top = Math.max(0, ...liveGoals().map(x => Number(x.order) || 0));
+  await save([['goals', old ? { ...old, name, desc, emoji: editGoalEmoji } : { id, created: Date.now(), name, desc, emoji: editGoalEmoji, habitIds: [], taskIds: [], order: top + 1 }]]);
+  closeGoal();
+  haptic();
+  render();
+  if (gvId === id) renderGoalView(); else if (!old) openGoalView(id);
+});
+$('gsDelete').addEventListener('click', async () => {
+  const g = S.goals.get(editGoalId);
+  if (!g || !confirm(`Видалити ціль «${g.name}»? Звички й задачі залишаться.`)) return;
+  await save([['goals', tomb(g.id)]]);
+  closeGoal(); closeGoalView();
+  render();
+  toast('Ціль видалено');
+});
+
+// --- Экран цели ---
+function openGoalView(id) {
+  gvId = id; gvDoneOpen = false;
+  renderGoalView();
+  $('goalView').classList.add('open');
+  $('goalView').querySelector('.sheet-body').scrollTop = 0;
+}
+function closeGoalView() { gvId = null; $('goalView').classList.remove('open'); if (tab === 'goals') renderGoals(); }
+$('gvBack').addEventListener('click', closeGoalView);
+$('gvEdit').addEventListener('click', () => gvId && openGoal(gvId));
+
+async function unlinkFromGoal(field, id) {
+  const g = S.goals.get(gvId); if (!g) return;
+  await save([['goals', { ...g, [field]: (g[field] || []).filter(x => x !== id) }]]);
+  renderGoalView();
+  toast(field === 'habitIds' ? 'Звичку прибрано з цілі' : 'Задачу прибрано з цілі');
+}
+function goalTaskRow(t) {
+  const tags = [];
+  if (t.time) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
+  tags.push(el('span', { class: 'tag', text: t.done && t.doneOn ? '✓ ' + shortDate(t.doneOn) : shortDate(t.date) }));
+  const row = el('div', { class: 'task' + (t.done ? ' done' : ''), 'data-id': t.id },
+    el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано' }, el('i', { text: '✓' })),
+    el('button', { class: 'body' }, el('span', { class: 't', text: t.title }), el('span', { class: 'tags' }, tags)));
+  bindGestures(row, {
+    tap: async () => {
+      const cur = S.tasks.get(t.id); if (!cur) return;
+      const done = !cur.done;
+      haptic();
+      row.classList.toggle('done', done);
+      await save([['tasks', { ...cur, done, doneOn: done ? todayKey() : null, doneAt: done ? Date.now() : null }]]);
+      setTimeout(() => { if (gvId) renderGoalView(); }, 450);
+    },
+    dbl: () => { haptic(); openTask(t.id); },
+    swipe: () => unlinkFromGoal('taskIds', t.id),
+  });
+  return row;
+}
+function renderGoalView() {
+  const g = gvId && S.goals.get(gvId);
+  if (!g || g.deleted) { if (gvId) closeGoalView(); return; }
+  const today = todayKey();
+  $('gvTitle').textContent = (g.emoji || '🎯') + ' ' + g.name;
+  $('gvDesc').textContent = g.desc || '';
+  // Звички — прогресс за сегодня
+  const hs = goalHabits(g), hb = $('gvHabits');
+  hb.innerHTML = '';
+  for (const h of hs) {
+    const t = makeTile();
+    t.dataset.id = h.id;
+    fillTile(t, h, today, today);
+    bindGestures(t, {
+      tap: async () => {                 // отметка за сегодня: +1, после выполнения — снова 0
+        const cur = S.habits.get(h.id); if (!cur || cur.deleted) return;
+        const n = cnt(cur, today);
+        haptic();
+        await setCount(cur, today, n >= tgt(cur) ? 0 : n + 1);
+        renderGoalView();
+      },
+      dbl: () => { haptic(); openHabit(h.id); },
+      swipe: () => unlinkFromGoal('habitIds', h.id),
+    });
+    hb.append(t);
+  }
+  if (!hs.length) hb.append(el('div', { class: 'gv-empty', text: 'Звичок ще немає — натисни ＋' }));
+  $('gvHC').textContent = hs.length ? String(hs.length) : '';
+  // Задачи: невыполненные сверху, выполненные — спрятаны ниже
+  const ts = goalTasks(g);
+  const open = ts.filter(t => !t.done).sort((a, b) => effDate(a) < effDate(b) ? -1 : effDate(a) > effDate(b) ? 1 : a.created - b.created);
+  const done = ts.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const tb = $('gvTasks'), db = $('gvDone');
+  tb.innerHTML = ''; db.innerHTML = '';
+  for (const t of open) tb.append(goalTaskRow(t));
+  if (!open.length) tb.append(el('div', { class: 'gv-empty', text: done.length ? 'Усе зроблено 🎉' : 'Задач ще немає — натисни ＋' }));
+  for (const t of done) db.append(goalTaskRow(t));
+  $('gvTC').textContent = ts.length ? `${done.length}/${ts.length}` : '';
+  $('gvDC').textContent = done.length ? String(done.length) : '';
+  $('gvDoneBox').classList.toggle('hidden', !gvDoneOpen);
+  $('gvDoneToggle').textContent = `Виконані задачі (${done.length}) ${gvDoneOpen ? '▾' : '▸'}`;
+}
+$('gvDoneToggle').addEventListener('click', () => { gvDoneOpen = !gvDoneOpen; renderGoalView(); });
+
+// --- Выбор: какие задачи / привычки относятся к цели ---
+let pick = null;   // { field, ids:Set, shown:[] }
+function openPick(mode) {
+  const g = S.goals.get(gvId); if (!g) return;
+  const field = mode === 'habits' ? 'habitIds' : 'taskIds';
+  let list;
+  if (mode === 'habits') list = liveHabits().map(h => ({ id: h.id, title: h.name, sub: schedText(h), ic: h.emoji }));
+  else if (mode === 'open') list = liveTasks().filter(t => !t.done).sort((a, b) => effDate(a) < effDate(b) ? -1 : 1).map(t => ({ id: t.id, title: t.title, sub: shortDate(effDate(t)) + (t.time ? ' · ' + t.time : '') }));
+  else list = liveTasks().filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).map(t => ({ id: t.id, title: t.title, sub: '✓ ' + shortDate(t.doneOn || t.date) }));
+  pick = { field, ids: new Set(g[field] || []), shown: list.map(x => x.id) };
+  $('pkTitle').textContent = mode === 'habits' ? 'Звички для цілі' : mode === 'open' ? 'Невиконані задачі' : 'Виконані задачі';
+  const box = $('pkList');
+  box.innerHTML = '';
+  if (!list.length) box.append(el('div', { class: 'gv-empty', text: mode === 'habits' ? 'Звичок ще немає' : mode === 'open' ? 'Невиконаних задач немає' : 'Виконаних задач ще немає' }));
+  for (const x of list) {
+    const row = el('button', { class: 'pick' + (pick.ids.has(x.id) ? ' on' : '') },
+      el('span', { class: 'ck', text: '✓' }),
+      x.ic ? el('span', { text: x.ic }) : null,
+      el('span', { class: 'pt' }, el('span', { text: x.title }), el('small', { text: x.sub })));
+    row.addEventListener('click', () => { const on = !pick.ids.has(x.id); on ? pick.ids.add(x.id) : pick.ids.delete(x.id); row.classList.toggle('on', on); haptic(); });
+    box.append(row);
+  }
+  $('pickSheet').classList.add('open');
+  $('pickSheet').querySelector('.sheet-body').scrollTop = 0;
+}
+const closePick = () => { pick = null; $('pickSheet').classList.remove('open'); };
+$('pkCancel').addEventListener('click', closePick);
+$('pkDone').addEventListener('click', async () => {
+  const g = S.goals.get(gvId);
+  if (g && pick) {
+    // Порядок: что было — остаётся на месте, новое — в конец
+    const was = g[pick.field] || [];
+    const keep = was.filter(id => pick.ids.has(id) || !pick.shown.includes(id));
+    const added = [...pick.ids].filter(id => !keep.includes(id));
+    await save([['goals', { ...g, [pick.field]: [...keep, ...added] }]]);
+    haptic();
+  }
+  closePick();
+  renderGoalView();
+});
+$('gvAddH').addEventListener('click', () => openPick('habits'));
+$('gvAddT').addEventListener('click', () => openPick('open'));
+$('gvAddD').addEventListener('click', () => openPick('done'));
 
 function setDevOpen(on) {
   $('devBox').classList.toggle('hidden', !on);
@@ -2156,6 +2487,7 @@ function validRec(kind, r) {
   if (kind === 'tasks') return typeof r.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '');
   if (kind === 'marks') return typeof r.h === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d || '');
   if (kind === 'items') return typeof r.name === 'string';
+  if (kind === 'goals') return typeof r.name === 'string';
   return false;
 }
 // Берёт из data всё, что новее, чем у нас. Возвращает, сколько записей изменилось.
@@ -2383,7 +2715,7 @@ $('syncOff').addEventListener('click', () => {
   fillSyncForm();
 });
 $('syncInd').addEventListener('click', () => {
-  setTab('habits');
+  setTab('goals');
   setDevOpen(true);
   setTimeout(() => $('devBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 });
