@@ -158,6 +158,14 @@
   .addrow { display: flex; gap: 8px; margin-top: 8px; }
   .addrow input { flex: 1; }
   .addrow button { width: 52px; border-radius: 14px; background: var(--accent); color: #111; font-size: 26px; font-weight: 700; flex-shrink: 0; }
+  .addrow button.mic { background: var(--panel); color: var(--text); font-size: 22px; }
+  .addrow button.mic.on { background: var(--danger); animation: micPulse 1s ease-in-out infinite; }
+  @keyframes micPulse { 50% { box-shadow: 0 0 0 8px rgba(255,107,122,.25); } }
+  .shop-hint { color: var(--muted); font-size: 13px; margin: 6px 2px 0; min-height: 0; }
+  .shop-hint:empty { display: none; }
+  #blist .tile { opacity: .75; }
+  /* iPhone, программа с экрана «Домой»: высота — на весь экран (см. fixHeight) */
+  .app, .sheet { height: var(--app-h, 100%); bottom: auto; }
   .empty-line { color: var(--muted); text-align: center; padding: 14px 0 4px; font-size: 26px; letter-spacing: 6px; }
 
   /* ---------- История дня: что и когда выполнено ---------- */
@@ -376,6 +384,23 @@
       </div>
     </section>
 
+    <!-- ===== Покупки ===== -->
+    <section class="view hidden" id="vShop">
+      <div class="addrow" id="shopRow">
+        <input class="text" id="newItem" placeholder="Що купити" maxlength="300" autocomplete="off" enterkeyhint="done">
+        <button class="mic" id="micBtn" aria-label="Надиктувати">🎤</button>
+        <button id="addItem" aria-label="Додати">＋</button>
+      </div>
+      <p class="shop-hint" id="shopHint"></p>
+      <h2 class="sec">Купити <span class="n" id="iCount"></span></h2>
+      <div class="hgrid rows" id="ilist"></div>
+      <div id="boughtBox" class="hidden">
+        <h2 class="sec">Куплено <span class="n" id="bCount"></span></h2>
+        <div class="hgrid rows" id="blist"></div>
+        <button class="btn-wide quiet" id="clearBought">Прибрати куплені</button>
+      </div>
+    </section>
+
     <!-- ===== Статистика ===== -->
     <section class="view hidden" id="vStats"></section>
   </main>
@@ -383,6 +408,7 @@
   <nav class="tabbar">
     <button id="tabToday" class="active"><span class="ic">☀️</span>Сьогодні</button>
     <button id="tabHabits"><span class="ic">✨</span>Звички</button>
+    <button id="tabShop"><span class="ic">🛒</span>Покупки</button>
     <button id="tabStats"><span class="ic">📊</span>Статистика</button>
   </nav>
 </div>
@@ -433,6 +459,21 @@
 </div>
 
 <!-- ===== Задача: изменить ===== -->
+<div class="sheet" id="itemSheet">
+  <div class="sheet-head">
+    <button class="left" id="isCancel">Скасувати</button>
+    <h3>Покупка</h3>
+    <button class="right" id="isSave">Зберегти</button>
+  </div>
+  <div class="sheet-body"><div>
+    <label class="field" for="isName">Що купити</label>
+    <input class="text" id="isName" maxlength="200" autocomplete="off">
+    <label class="field">Значок</label>
+    <div class="emojis" id="isEmojis"></div>
+    <button class="btn-wide danger" id="isDelete">Видалити</button>
+  </div></div>
+</div>
+
 <div class="sheet" id="taskSheet">
   <div class="sheet-head">
     <button class="left" id="tsCancel">Скасувати</button>
@@ -472,13 +513,13 @@
 const APP = 'denok';
 const VERSION = '1.0';
 const DB_NAME = 'denok-db';
-const KINDS = ['habits', 'tasks', 'marks'];
-const S = { habits: new Map(), tasks: new Map(), marks: new Map() };
+const KINDS = ['habits', 'tasks', 'marks', 'items'];   // items — список покупок
+const S = { habits: new Map(), tasks: new Map(), marks: new Map(), items: new Map() };
 let db = null;
 
 function openDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(DB_NAME, 2);   // v2: + items (покупки)
     req.onupgradeneeded = () => {
       const d = req.result;
       for (const k of KINDS) if (!d.objectStoreNames.contains(k)) d.createObjectStore(k, { keyPath: 'id' });
@@ -785,6 +826,23 @@ function tasksOn(d) {
   });
 }
 
+/* ---------- iPhone: программа с экрана «Домой» ----------
+   iOS иногда считает высоту окна без верхней полоски (часы/батарея) — и внизу
+   остаётся пустое поле такого же размера. Программа всё равно занимает весь экран,
+   поэтому берём полную высоту экрана. */
+function fixHeight() {
+  let h = window.innerHeight;
+  if (navigator.standalone === true) {
+    const portrait = window.innerHeight >= window.innerWidth;
+    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    if (full > h && full - h <= 120) h = full;
+  }
+  document.documentElement.style.setProperty('--app-h', h + 'px');
+}
+fixHeight();
+window.addEventListener('resize', fixHeight);
+window.addEventListener('orientationchange', () => setTimeout(fixHeight, 300));
+
 /* =====================================================================
    Навигация
    ===================================================================== */
@@ -794,7 +852,8 @@ let lastToday = todayKey();
 
 function setTab(t) {
   tab = t;
-  for (const [id, v] of [['tabToday', 'today'], ['tabHabits', 'habits'], ['tabStats', 'stats']]) $(id).classList.toggle('active', v === t);
+  for (const [id, v] of [['tabToday', 'today'], ['tabHabits', 'habits'], ['tabShop', 'shop'], ['tabStats', 'stats']]) $(id).classList.toggle('active', v === t);
+  $('vShop').classList.toggle('hidden', t !== 'shop');
   $('vToday').classList.toggle('hidden', t !== 'today');
   $('vHabits').classList.toggle('hidden', t !== 'habits');
   $('vStats').classList.toggle('hidden', t !== 'stats');
@@ -803,6 +862,7 @@ function setTab(t) {
 }
 $('tabToday').addEventListener('click', () => { if (tab === 'today') goDay(todayKey()); else setTab('today'); });
 $('tabHabits').addEventListener('click', () => setTab('habits'));
+$('tabShop').addEventListener('click', () => setTab('shop'));
 $('tabStats').addEventListener('click', () => setTab('stats'));
 
 function goDay(d) { viewDay = d; render(); }
@@ -833,6 +893,7 @@ function render() {
     $('ttl').classList.remove('clickable');
     $('subtitle').textContent = '';
     if (tab === 'habits') { $('title').textContent = 'Звички'; renderHabitList(); }
+    else if (tab === 'shop') { $('title').textContent = 'Покупки'; renderShop(); }
     else { $('title').textContent = 'Статистика'; renderStats(); }
   }
   renderSyncInfo();
@@ -1198,6 +1259,7 @@ $('newTask').addEventListener('blur', () => setTimeout(setAddIcon, 0));
 $('main').addEventListener('pointerdown', e => {
   const a = document.activeElement;
   if (a && a.id === 'newTask' && !e.target.closest('#addRow')) a.blur();
+  if (a && a.id === 'newItem' && !e.target.closest('#shopRow')) a.blur();
 });
 $('newTask').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTask(); } });
 
@@ -1298,6 +1360,233 @@ $('tsDelete').addEventListener('click', async () => {
 });
 
 /* =====================================================================
+   Покупки: список продуктов (в стиле привычек) + диктовка голосом
+   ===================================================================== */
+// Значок по названию продукта (первое совпадение)
+const ITEM_EMO = [
+  [/зубн|щітк/, '🪥'], [/яйц|яєць|яйк/, '🥚'], [/хліб|хлеб|батон|багет|лаваш|булк|булоч/, '🍞'], [/молок/, '🥛'],
+  [/кефір|кефир|йогурт|ряжанк|сметан/, '🥛'], [/сир|сыр|моцарел|пармезан/, '🧀'], [/масл/, '🧈'],
+  [/кур|філе|филе|індич|индейк/, '🍗'], [/м'яс|м’яс|мяс|свинин|ялович|говядин|фарш|стейк/, '🥩'], [/риб|рыб|лосос|оселед|сельд|тунец|тунц|кревет/, '🐟'],
+  [/ковбас|колбас|сосиск|сардельк/, '🌭'], [/яблук|яблок/, '🍎'], [/банан/, '🍌'], [/апельсин|мандарин/, '🍊'], [/лимон/, '🍋'],
+  [/виноград/, '🍇'], [/полуниц|клубник|ягод/, '🍓'], [/груш/, '🍐'], [/помідор|помидор|томат/, '🍅'], [/огір|огур/, '🥒'],
+  [/картоп|картош/, '🥔'], [/морк/, '🥕'], [/цибул|лук/, '🧅'], [/часник|чеснок/, '🧄'], [/капуст|салат|зелен|кріп|укроп|петрушк/, '🥬'],
+  [/перец|перц/, '🫑'], [/гриб|печериц|шампиньон/, '🍄'], [/рис/, '🍚'], [/макарон|спагет|паста/, '🍝'], [/борошн|мук|гречк|крупа|вівсян|овсян/, '🌾'],
+  [/цукор|сахар|цукерк|конфет/, '🍬'], [/сіль|соль|спец/, '🧂'], [/кав|кофе/, '☕'], [/чай/, '🍵'], [/вод|мінерал|минерал/, '💧'],
+  [/сік|сок|компот/, '🧃'], [/пив/, '🍺'], [/вин/, '🍷'], [/шоколад/, '🍫'], [/печив|печень/, '🍪'], [/торт/, '🎂'], [/морозив|морожен/, '🍦'],
+  [/мед|мёд/, '🍯'], [/олив|маслин/, '🫒'], [/горіх|орех|арахіс|арахис/, '🥜'], [/кукуруд/, '🌽'], [/авокад/, '🥑'], [/піц|пицц/, '🍕'],
+  [/шампун|мил|мыл|гель|крем/, '🧴'], [/папір|бумаг|серветк|салфетк/, '🧻'], [/порош|засіб|средств|губк/, '🧽'],
+  [/корм/, '🐾'], [/лік|лекар|таблет|вітамін|витамин/, '💊'], [/бинт|пластир|пластыр/, '🩹'], [/батарейк/, '🔋'], [/лампоч/, '💡'],
+];
+const itemEmoji = name => { const n = name.toLowerCase(); for (const [re, e] of ITEM_EMO) if (re.test(n)) return e; return '🛒'; };
+const SHOP_EMOJIS = ['🛒', ...new Set(ITEM_EMO.map(x => x[1]))];
+
+// Разбор текста в отдельные покупки.
+// Запятые, точки, «і / та / ще / також / плюс» — всегда разделители.
+// Голос (byWords): «яйця хліб борошно» без запятых тоже делим по словам,
+// но держим вместе «зубна паста», «2 кг яблук», «сир для піци».
+const FILLER = /^(ну|ще|також|треба|потрібно|нужно|надо|купити|купи|купить|взяти|візьми|возьми|мені|мне|будь ласка|пожалуйста)\s+/i;
+const NUM = /^(\d+([.,]\d+)?|один|одна|одне|два|дві|две|три|чотири|четыре|п'ять|пять|шість|шесть|десять|пів|пол|кілька|несколько|пару|пара)$/i;
+const UNIT = /^(кг|кіло\S*|кило\S*|г|гр|грам\S*|л|літр\S*|литр\S*|мл|шт|штук\S*|пачк\S*|упаков\S*|банк\S*|пляшк\S*|бутыл\S*|десят\S*|ящик\S*|пакет\S*)$/i;
+const PREP = /^(для|з|із|зі|без|на|в|у|до|по|с|со|от|від)$/i;
+const ADJ = /(ий|ій|ый|ой|ая|яя|ое|ее|ые|ие|ого|ої|их|ых|(льн|чн|бн|зн|тн|рн|жн|ськ|цьк|зьк|ов|ев)(а|е|і|ые|ая|ое))$/i;
+function splitWords(chunk) {
+  const toks = chunk.split(/\s+/).filter(Boolean);
+  const groups = [];
+  let glue = false;                               // следующее слово приклеить к текущей группе
+  toks.forEach((tok, i) => {
+    const last = groups[groups.length - 1];
+    const isNum = NUM.test(tok), isUnit = UNIT.test(tok), isPrep = PREP.test(tok);
+    const nextUnitEnds = isNum && i + 2 === toks.length && UNIT.test(toks[i + 1] || '');
+    if (!last || (!glue && !isUnit && !isPrep && !nextUnitEnds)) groups.push([tok]);
+    else last.push(tok);
+    glue = isNum || isPrep || (isUnit && i + 1 < toks.length && !NUM.test(toks[i + 1])) || (ADJ.test(tok) && i + 1 < toks.length);
+  });
+  return groups.map(g => g.join(' '));
+}
+function parseItems(text, byWords = false) {
+  const out = [];
+  const chunks = String(text).replace(/\s+(і|й|та|и|а також|також|плюс|ще)\s+/gi, ',').split(/[,;.!?\n]+/);
+  for (let c of chunks) {
+    c = c.trim();
+    for (let k = 0; k < 3; k++) c = c.replace(FILLER, '');
+    if (!c) continue;
+    for (const w of byWords ? splitWords(c) : [c]) {
+      const name = w.trim().replace(/\s+/g, ' ');
+      if (name) out.push(name.charAt(0).toUpperCase() + name.slice(1));
+    }
+  }
+  return out;
+}
+
+const liveItems = () => [...S.items.values()].filter(x => !x.deleted);
+async function addItems(text, byWords = false) {
+  const names = parseItems(text, byWords);
+  if (!names.length) return 0;
+  const now = Date.now();
+  const top = Math.max(0, ...liveItems().map(x => Number(x.order) || 0));
+  await save(names.map((name, i) => ['items', { id: newId(), created: now + i, name, emoji: itemEmoji(name), done: false, doneAt: null, order: top + 1 + i }]));
+  haptic();
+  renderShop();
+  if (names.length > 1) toast(`Додано: ${names.length}`);
+  return names.length;
+}
+async function addItemFromInput() {
+  const text = $('newItem').value;
+  if (!text.trim()) { $('newItem').focus(); return; }
+  $('newItem').value = '';
+  await addItems(text, false);
+}
+$('addItem').addEventListener('click', addItemFromInput);
+$('newItem').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addItemFromInput(); } });
+const setItemIcon = () => { $('addItem').textContent = document.activeElement === $('newItem') ? '✓' : '＋'; };
+$('newItem').addEventListener('focus', setItemIcon);
+$('newItem').addEventListener('blur', () => setTimeout(setItemIcon, 0));
+
+function itemTile(it) {
+  const t = makeTile();
+  t.dataset.id = it.id;
+  t.style.setProperty('--c', it.done ? GREEN : BLACK);
+  t.classList.toggle('mono', !it.done);
+  t.classList.toggle('done', !!it.done);
+  t.querySelector('.arc').style.strokeDashoffset = it.done ? 0 : RING_C;
+  t.querySelector('.emo').textContent = it.emoji || itemEmoji(it.name);
+  t.querySelector('.nm').textContent = it.name;
+  if (it.done && it.doneAt) { const d = new Date(it.doneAt); t.querySelector('.meta').textContent = `куплено ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+  return t;
+}
+function renderShop() {
+  const all = liveItems();
+  const todo = all.filter(x => !x.done).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
+  const done = all.filter(x => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  for (const [box, list] of [[$('ilist'), todo], [$('blist'), done]]) {
+    const before = flipRects(box);
+    box.innerHTML = '';
+    for (const it of list) {
+      const t = itemTile(it);
+      if (before.has(it.id)) t.style.animation = 'none';
+      bindGestures(t, {
+        tap: () => toggleItem(it.id, t),
+        dbl: () => { haptic(); openItem(it.id); },
+        hold: (x, y) => it.done ? null : startDrag(t, box, '.tile', x, y, (from, to, ids) => moveItem(ids, from, to)),
+      });
+      box.append(t);
+    }
+    flipPlay(box, before);
+  }
+  if (!todo.length) $('ilist').append(el('div', { class: 'empty-line', text: done.length ? '🎉' : '· · ·' }));
+  $('iCount').textContent = todo.length ? String(todo.length) : '';
+  $('bCount').textContent = done.length ? String(done.length) : '';
+  $('boughtBox').classList.toggle('hidden', !done.length);
+}
+let shopRerender = null;
+async function toggleItem(id, tileEl) {
+  const it = S.items.get(id);
+  if (!it || it.deleted) return;
+  const done = !it.done;
+  haptic();
+  // Сначала — отметка на месте (как у привычек), потом переезд в «Куплено»
+  tileEl.classList.toggle('done', done);
+  tileEl.classList.toggle('mono', !done);
+  tileEl.style.setProperty('--c', done ? GREEN : BLACK);
+  tileEl.querySelector('.arc').style.strokeDashoffset = done ? 0 : RING_C;
+  tileEl.classList.remove('pop'); void tileEl.offsetWidth; tileEl.classList.add('pop');
+  if (done) { const r = tileEl.querySelector('.ring').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, [GREEN, '#ffffff', '#ffc83d'], 12, 60); }
+  await save([['items', { ...it, done, doneAt: done ? Date.now() : null }]]);
+  clearTimeout(shopRerender);
+  shopRerender = setTimeout(() => { if (tab === 'shop') renderShop(); }, 450);
+}
+function moveItem(ids, from, to) {
+  const order = ids.slice();
+  const [m] = order.splice(from, 1);
+  order.splice(to, 0, m);
+  const list = [];
+  order.forEach((id, i) => { const x = S.items.get(id); if (x && x.order !== i) list.push(['items', { ...x, order: i }]); });
+  const p = save(list);
+  renderShop();
+  return p;
+}
+$('clearBought').addEventListener('click', async () => {
+  const done = liveItems().filter(x => x.done);
+  if (!done.length) return;
+  await save(done.map(x => ['items', tomb(x.id)]));
+  haptic();
+  renderShop();
+  toast(`Прибрано: ${done.length}`);
+});
+
+// Изменить покупку (двойное нажатие)
+let editItemId = null, editItemEmoji = null;
+function renderItemEmojis() {
+  const box = $('isEmojis');
+  box.innerHTML = '';
+  for (const e of SHOP_EMOJIS) box.append(el('button', { class: e === editItemEmoji ? 'active' : '', text: e, onclick: () => { editItemEmoji = e; renderItemEmojis(); } }));
+}
+function openItem(id) {
+  const it = S.items.get(id);
+  if (!it) return;
+  editItemId = id; editItemEmoji = it.emoji || itemEmoji(it.name);
+  $('isName').value = it.name;
+  renderItemEmojis();
+  $('itemSheet').classList.add('open');
+}
+const closeItem = () => { $('itemSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); };
+$('isCancel').addEventListener('click', closeItem);
+$('isSave').addEventListener('click', async () => {
+  const it = S.items.get(editItemId);
+  if (!it) return closeItem();
+  const name = $('isName').value.trim().replace(/\s+/g, ' ');
+  if (!name) { toast('Впиши, що купити'); return; }
+  await save([['items', { ...it, name, emoji: editItemEmoji || itemEmoji(name) }]]);
+  closeItem();
+  render();
+});
+$('isDelete').addEventListener('click', async () => {
+  if (!editItemId) return;
+  await save([['items', tomb(editItemId)]]);
+  closeItem();
+  render();
+});
+
+/* ---------- Диктовка: говоришь «яйця, хліб, борошно» — получаются три покупки ---------- */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recSilence = null, recText = '';
+function micUI(on) { $('micBtn').classList.toggle('on', on); $('micBtn').textContent = on ? '⏹' : '🎤'; $('shopHint').textContent = on ? 'Говори… (назви через паузу або «і»). Натисни ⏹, щоб закінчити.' : ''; }
+function stopMic() { if (rec) { try { rec.stop(); } catch {} } }
+function startMic() {
+  if (rec) { stopMic(); return; }
+  if (!SpeechRec) {
+    toast('Тут диктування недоступне — натисни 🎤 на клавіатурі');
+    $('newItem').focus();
+    return;
+  }
+  haptic();
+  const r = new SpeechRec();
+  rec = r; recText = '';
+  r.lang = 'uk-UA'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  r.onresult = e => {
+    const parts = [];
+    for (const res of e.results) parts.push(res[0].transcript.trim());
+    recText = parts.filter(Boolean).join(', ');   // каждая фраза после паузы — отдельный кусок
+    $('newItem').value = recText;
+    clearTimeout(recSilence);
+    recSilence = setTimeout(stopMic, 2500);        // замолчал на 2,5 с — конец
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Дозволь доступ до мікрофона');
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Мікрофон: ' + e.error);
+  };
+  r.onend = async () => {
+    clearTimeout(recSilence);
+    rec = null; micUI(false);
+    const text = recText.trim();
+    if (text) { $('newItem').value = ''; await addItems(text, true); }
+  };
+  try { r.start(); micUI(true); recSilence = setTimeout(stopMic, 8000); }
+  catch (err) { rec = null; micUI(false); toast('Мікрофон не запустився'); }
+}
+$('micBtn').addEventListener('click', startMic);
+
+/* =====================================================================
    Экран «Звички» и лист привычки
    ===================================================================== */
 // Вкладка «Звички»: большие квадраты по два в ряд. Кольцо — прогресс за сегодня, нажатие — настройки привычки.
@@ -1317,7 +1606,7 @@ function renderHabitList() {
     box.append(t);
   }
   renderBackupInfo();
-  $('ver').textContent = `Day 1 · ${VERSION}`;
+  $('ver').textContent = `Day 1 · ${VERSION} · ${innerWidth}×${innerHeight} / ${screen.width}×${screen.height}${navigator.standalone ? ' · app' : ''}`;
 }
 
 let ed = null;            // черновик привычки
@@ -1663,6 +1952,7 @@ function validRec(kind, r) {
   if (kind === 'habits') return typeof r.name === 'string';
   if (kind === 'tasks') return typeof r.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '');
   if (kind === 'marks') return typeof r.h === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d || '');
+  if (kind === 'items') return typeof r.name === 'string';
   return false;
 }
 // Берёт из data всё, что новее, чем у нас. Возвращает, сколько записей изменилось.
