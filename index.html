@@ -20,6 +20,9 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { overflow: hidden; touch-action: manipulation; }
+  /* iPhone, программа с экрана «Домой»: iOS делает окно короче на высоту верхней полоски,
+     пока страница ниже экрана — внизу пустое поле. Растягиваем страницу на полный экран. */
+  @media (display-mode: standalone) { html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); } }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; padding: 0; }
   .hidden { display: none !important; }
   .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
@@ -163,10 +166,7 @@
   @keyframes micPulse { 50% { box-shadow: 0 0 0 8px rgba(255,107,122,.25); } }
   .shop-hint { color: var(--muted); font-size: 13px; margin: 6px 2px 0; min-height: 0; }
   .shop-hint:empty { display: none; }
-  #blist .tile { opacity: .75; }
-  /* iPhone, программа с экрана «Домой»: высота — на весь экран (см. fixHeight) */
-  .app, .sheet { height: var(--app-h, 100%); bottom: auto; }
-  .empty-line { color: var(--muted); text-align: center; padding: 14px 0 4px; font-size: 26px; letter-spacing: 6px; }
+    .empty-line { color: var(--muted); text-align: center; padding: 14px 0 4px; font-size: 26px; letter-spacing: 6px; }
 
   /* ---------- История дня: что и когда выполнено ---------- */
   .log { background: var(--panel); border-radius: 18px; padding: 4px 0; }
@@ -396,7 +396,7 @@
       <div class="hgrid rows" id="ilist"></div>
       <div id="boughtBox" class="hidden">
         <h2 class="sec">Куплено <span class="n" id="bCount"></span></h2>
-        <div class="hgrid rows" id="blist"></div>
+        <div class="tasks" id="blist"></div>
         <button class="btn-wide quiet" id="clearBought">Прибрати куплені</button>
       </div>
     </section>
@@ -826,22 +826,6 @@ function tasksOn(d) {
   });
 }
 
-/* ---------- iPhone: программа с экрана «Домой» ----------
-   iOS иногда считает высоту окна без верхней полоски (часы/батарея) — и внизу
-   остаётся пустое поле такого же размера. Программа всё равно занимает весь экран,
-   поэтому берём полную высоту экрана. */
-function fixHeight() {
-  let h = window.innerHeight;
-  if (navigator.standalone === true) {
-    const portrait = window.innerHeight >= window.innerWidth;
-    const full = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    if (full > h && full - h <= 120) h = full;
-  }
-  document.documentElement.style.setProperty('--app-h', h + 'px');
-}
-fixHeight();
-window.addEventListener('resize', fixHeight);
-window.addEventListener('orientationchange', () => setTimeout(fixHeight, 300));
 
 /* =====================================================================
    Навигация
@@ -1458,18 +1442,36 @@ function renderShop() {
   const all = liveItems();
   const todo = all.filter(x => !x.done).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
   const done = all.filter(x => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
-  for (const [box, list] of [[$('ilist'), todo], [$('blist'), done]]) {
-    const before = flipRects(box);
+  // Не куплено — плитки как у привычек
+  {
+    const box = $('ilist'), before = flipRects(box);
     box.innerHTML = '';
-    for (const it of list) {
+    for (const it of todo) {
       const t = itemTile(it);
       if (before.has(it.id)) t.style.animation = 'none';
       bindGestures(t, {
         tap: () => toggleItem(it.id, t),
         dbl: () => { haptic(); openItem(it.id); },
-        hold: (x, y) => it.done ? null : startDrag(t, box, '.tile', x, y, (from, to, ids) => moveItem(ids, from, to)),
+        hold: (x, y) => startDrag(t, box, '.tile', x, y, (from, to, ids) => moveItem(ids, from, to)),
       });
       box.append(t);
+    }
+    flipPlay(box, before);
+  }
+  // Куплено — строки как у выполненных задач
+  {
+    const box = $('blist'), before = flipRects(box);
+    box.innerHTML = '';
+    for (const it of done) {
+      const row = el('div', { class: 'task done', 'data-id': it.id },
+        el('button', { class: 'chk', 'aria-label': 'Зняти позначку' }, el('i', { text: '✓' })),
+        el('button', { class: 'body' }, el('span', { class: 't', text: it.name })));
+      if (before.has(it.id)) row.style.animation = 'none';
+      bindGestures(row, {
+        tap: () => toggleItem(it.id, row),
+        dbl: () => { haptic(); openItem(it.id); },
+      });
+      box.append(row);
     }
     flipPlay(box, before);
   }
@@ -1484,13 +1486,17 @@ async function toggleItem(id, tileEl) {
   if (!it || it.deleted) return;
   const done = !it.done;
   haptic();
-  // Сначала — отметка на месте (как у привычек), потом переезд в «Куплено»
-  tileEl.classList.toggle('done', done);
-  tileEl.classList.toggle('mono', !done);
-  tileEl.style.setProperty('--c', done ? GREEN : BLACK);
-  tileEl.querySelector('.arc').style.strokeDashoffset = done ? 0 : RING_C;
-  tileEl.classList.remove('pop'); void tileEl.offsetWidth; tileEl.classList.add('pop');
-  if (done) { const r = tileEl.querySelector('.ring').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, [GREEN, '#ffffff', '#ffc83d'], 12, 60); }
+  // Сначала — отметка на месте, потом переезд
+  if (tileEl.classList.contains('task')) {
+    tileEl.classList.toggle('done', done);
+  } else {
+    tileEl.classList.toggle('done', done);
+    tileEl.classList.toggle('mono', !done);
+    tileEl.style.setProperty('--c', done ? GREEN : BLACK);
+    tileEl.querySelector('.arc').style.strokeDashoffset = done ? 0 : RING_C;
+    tileEl.classList.remove('pop'); void tileEl.offsetWidth; tileEl.classList.add('pop');
+    if (done) { const r = tileEl.querySelector('.ring').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, [GREEN, '#ffffff', '#ffc83d'], 12, 60); }
+  }
   await save([['items', { ...it, done, doneAt: done ? Date.now() : null }]]);
   clearTimeout(shopRerender);
   shopRerender = setTimeout(() => { if (tab === 'shop') renderShop(); }, 450);
@@ -1606,7 +1612,7 @@ function renderHabitList() {
     box.append(t);
   }
   renderBackupInfo();
-  $('ver').textContent = `Day 1 · ${VERSION} · ${innerWidth}×${innerHeight} / ${screen.width}×${screen.height}${navigator.standalone ? ' · app' : ''}`;
+  $('ver').textContent = `Day 1 · ${VERSION}`;
 }
 
 let ed = null;            // черновик привычки
