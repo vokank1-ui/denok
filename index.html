@@ -1489,7 +1489,7 @@ let SHOP_EMOJIS = ['🛒', ...new Set(ITEM_EMO.map(x => x[1]))];
 // но держим вместе «зубна паста», «2 кг яблук», «сир для піци».
 const FILLER = /^(ну|ще|також|треба|потрібно|нужно|надо|купити|купи|купить|взяти|візьми|возьми|мені|мне|будь ласка|пожалуйста)\s+/i;
 const NUM = /^(\d+([.,]\d+)?|один|одна|одне|одну|два|дві|две|три|чотири|четыре|п'ять|пять|шість|шесть|сім|семь|вісім|восемь|дев'ять|девять|десять|одинадцять|дванадцять|двенадцать|п'ятнадцять|пятнадцать|двадцять|двадцать|тридцять|тридцать|сорок|п'ятдесят|пятьдесят|сто|пів|пол|півтора|полтора|кілька|несколько|пару|пара|дюжину|дюжина|десяток)$/i;
-const UNIT = /^(кг|кіло\S*|кило\S*|г|гр|грам\S*|л|літр\S*|литр\S*|мл|шт|штук\S*|пачк\S*|упаков\S*|банк\S*|пляшк\S*|бутыл\S*|десят\S*|ящик\S*|пакет\S*)$/i;
+const UNIT = /^(кг|кіло\S*|кило\S*|г|гр|грам\S*|л|літр\S*|литр\S*|мл|шт|штук\S*|штуч\S*|пачк\S*|упаков\S*|банк\S*|баноч\S*|пляшк\S*|бутыл\S*|десят\S*|ящик\S*|пакет\S*|лот(ок|ка|ки|ків|ков|очок|очки)|коробк\S*|коробок|кул(ьок|ька|ьки|ьків)|сітк\S*|сетк\S*|рулон\S*|міш(ок|ка|ки|ків)|меш(ок|ка|ки|ков)|головк\S*|пуч(ок|ка|ки|ків|ков)|букет\S*|шмат(ок|ка|ки|ків)|кус(ок|ка|ки|ков)|пал(ка|ки|ок|очк\S*)|буханк\S*|блок\S*|порці\S*|порци\S*|відер|відро|ведр\S*|склянк\S*|стакан\S*|чашк\S*|ложк\S*)$/i;
 const PREP = /^(для|з|із|зі|без|на|в|у|до|по|с|со|от|від)$/i;
 const ADJ = /(ий|ій|ый|ой|ая|яя|ое|ее|ые|ие|ого|ої|их|ых|(льн|чн|бн|зн|тн|рн|жн|ськ|цьк|зьк|ов|ев)(а|е|і|ые|ая|ое))$/i;
 // Существительные с окончанием прилагательного — не клеим к следующему слову
@@ -1528,13 +1528,15 @@ function splitWords(chunk) {
     if (k === 'junk') { cur = null; glue = false; return; }           // слово-паразит — граница между покупками
     if (cur && glue) {
       cur.toks.push(tok);
-      glue = k === 'num' || k === 'prep' || (k === 'unit' && next && next !== 'num') || (k === 'adj' && !!next);
+      glue = k === 'num' || k === 'prep' || (k === 'unit' && next && next !== 'num') || (k === 'adj' && !!next)
+        || (k === 'other' && !cur.noun && NUM.test(normW(cur.toks[0])) && !!next && next !== 'num');
     } else if (k === 'num') {
       // «молоко 2 літри» в конце — количество к предыдущему товару
       if (cur && cur.noun && next === 'unit' && i + 2 === toks.length) { cur.toks.push(tok); glue = true; }
       else start(tok, true);
     } else if (k === 'unit' || k === 'prep') {
-      if (cur) { cur.toks.push(tok); glue = k === 'prep' || (!!next && next !== 'num'); }
+      // «пучок кропу» после «часнику» — уже новая покупка
+      if (cur && !(k === 'unit' && cur.noun)) { cur.toks.push(tok); glue = k === 'prep' || (!!next && next !== 'num'); }
       else start(tok, true);
     } else if (k === 'adj') {
       const nx = normW(toks[i + 1] || '');
@@ -1868,18 +1870,21 @@ function micUI(on, left) {
   $('micBtn').classList.toggle('on', on); $('micBtn').textContent = on ? '⏹' : '🎤';
   $('shopHint').textContent = on ? `Говори… ${Math.ceil(left / 1000)} с. Скажи «це все» або натисни ⏹.` : '';
 }
-const micText = () => [...mic.parts, mic.cur].filter(Boolean).join(', ');
 async function finishMic() {
   if (!mic || mic.done) return;
   const m = mic; m.done = true; mic = null;
   clearInterval(m.timer);
   try { m.rec && m.rec.abort(); } catch {}
   micUI(false);
-  let text = [...m.parts, m.cur].filter(Boolean).join(', ');
+  let text = [...m.parts, m.cur].filter(Boolean).join(' ');
   const cut = text.search(MIC_END);
   if (cut >= 0) text = text.slice(0, cut);
   $('newItem').value = '';
-  if (text.trim() && !m.aborted) await addItems(text, true);
+  if (text.trim() && !m.aborted) {
+    await addItems(text, true);
+    $('shopHint').textContent = `Почув: «${text.trim()}»`;
+    clearTimeout(finishMic.hintT); finishMic.hintT = setTimeout(() => { if (!mic) $('shopHint').textContent = ''; }, 12000);
+  }
 }
 function micListen() {
   const m = mic;
@@ -1890,8 +1895,8 @@ function micListen() {
     if (m.done) return;
     const parts = [];
     for (const res of e.results) parts.push(res[0].transcript.trim());
-    m.cur = parts.filter(Boolean).join(', ');      // каждая фраза после паузы — отдельный кусок
-    const all = [...m.parts, m.cur].filter(Boolean).join(', ');
+    m.cur = parts.filter(Boolean).join(' ');       // iPhone режет речь на куски где попало — склеиваем пробелом
+    const all = [...m.parts, m.cur].filter(Boolean).join(' ');
     $('newItem').value = all;
     if (MIC_END.test(all)) finishMic();             // «це все» — отправляем сразу
   };
