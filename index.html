@@ -381,6 +381,10 @@
         <h2 class="sec">Історія <span class="n" id="logCount"></span></h2>
         <div class="log" id="log"></div>
       </div>
+
+      <!-- Що купив цього дня (день — з тижня вгорі) -->
+      <button class="dev-toggle" id="buyToggle"></button>
+      <div id="buyBox" class="hidden"><div class="log" id="buyLog"></div></div>
     </section>
 
     <!-- ===== Звички ===== -->
@@ -1384,7 +1388,29 @@ function renderToday() {
   renderTasks();
   renderHero();
   renderLog();
+  renderBuyLog();
 }
+
+/* ---------- Історія покупок: что купил в выбранный день ---------- */
+const BOUGHT_KEEP_MS = 864e5;                 // куплене висит в «Покупках» одну добу
+let buyOpen = localStorage.getItem('denok-buy-open') === '1';
+function renderBuyLog() {
+  const list = liveItems().filter(x => x.done && x.doneAt && dkey(new Date(x.doneAt)) === viewDay).sort((a, b) => a.doneAt - b.doneAt);
+  $('buyToggle').textContent = `🛒 Історія покупок${list.length ? ` (${list.length})` : ''} ${buyOpen ? '▾' : '▸'}`;
+  $('buyBox').classList.toggle('hidden', !buyOpen);
+  if (!buyOpen) return;
+  const box = $('buyLog');
+  box.innerHTML = '';
+  if (!list.length) { box.append(el('div', { class: 'e' }, el('span', { class: 'nm', style: 'color:var(--muted)', text: 'Цього дня покупок немає' }))); return; }
+  for (const x of list) {
+    const dt = new Date(x.doneAt);
+    box.append(el('div', { class: 'e', style: `--c:${GREEN}` },
+      el('span', { class: 'tm', text: `${pad(dt.getHours())}:${pad(dt.getMinutes())}` }),
+      el('span', { class: 'em', text: x.emoji || itemEmoji(x.name) }),
+      el('span', { class: 'nm', text: x.name })));
+  }
+}
+$('buyToggle').addEventListener('click', () => { buyOpen = !buyOpen; localStorage.setItem('denok-buy-open', buyOpen ? '1' : '0'); renderBuyLog(); });
 
 /* ---------- История дня: что и во сколько выполнено ----------
    Берётся из уже сохранённых данных, поэтому видна за любой прошлый день.
@@ -1736,7 +1762,8 @@ function itemTile(it) {
 function renderShop() {
   const all = liveItems();
   const todo = all.filter(x => !x.done).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
-  const done = all.filter(x => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  // Куплене видно добу, потом оно живёт только в «Історії покупок» на «Сьогодні»
+  const done = all.filter(x => x.done && !x.cleared && Date.now() - (x.doneAt || 0) < BOUGHT_KEEP_MS).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   // Не куплено — плитки как у привычек
   {
     const box = $('ilist'), before = flipRects(box);
@@ -1815,9 +1842,9 @@ function moveItem(ids, from, to) {
   return p;
 }
 $('clearBought').addEventListener('click', async () => {
-  const done = liveItems().filter(x => x.done);
+  const done = liveItems().filter(x => x.done && !x.cleared);
   if (!done.length) return;
-  await save(done.map(x => ['items', tomb(x.id)]));
+  await save(done.map(x => ['items', { ...x, cleared: true }]));   // убираем из списка, в истории остаётся
   haptic();
   renderShop();
   toast(`Прибрано: ${done.length}`);
