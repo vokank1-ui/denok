@@ -4,6 +4,7 @@
 // Данные здесь не хранятся (они в IndexedDB), запросы синхронизации к api.github.com сюда не попадают.
 
 const CACHE = 'denok-shell-v1';
+const LIB = 'denok-lib-v1';   // библиотека нейросети с cdn.jsdelivr.net (версия зафиксирована, поэтому «сначала кеш»)
 const INDEX = new URL('./index.html', self.location).href;
 
 self.addEventListener('install', e => {
@@ -17,7 +18,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('denok-') && k !== CACHE && k !== LIB).map(k => caches.delete(k))))   // кеш модели (webllm/…) не трогаем
       .then(() => self.clients.claim())
   );
 });
@@ -25,6 +26,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  const host = new URL(req.url).hostname;
+  if (host === 'cdn.jsdelivr.net') return e.respondWith(cacheFirst(req));
   if (new URL(req.url).origin !== self.location.origin) return; // GitHub API и прочее — мимо
   e.respondWith(networkFirst(e, req));
 });
@@ -50,4 +53,13 @@ async function networkFirst(e, req) {
     return new Response('Немає інтернету, а збереженої копії застосунку ще немає. Відкрий застосунок один раз з інтернетом.',
       { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
+}
+
+async function cacheFirst(req) {
+  const cache = await caches.open(LIB);
+  const hit = await cache.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok) cache.put(req, res.clone());
+  return res;
 }
