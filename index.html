@@ -231,6 +231,9 @@
   .btn-wide.quiet { background: transparent; color: var(--muted); height: 40px; line-height: 40px; font-weight: 400; font-size: 14px; }
   .btn-wide:disabled { opacity: .5; }
   .row { display: flex; gap: 8px; }
+  .split-words { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+  .split-words button { padding: 10px 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 17px; }
+  .split-words button:first-child { opacity: .45; }
   .row > * { flex: 1; }
   .box { background: var(--panel); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
   .box p { margin: 0 0 4px; }
@@ -595,6 +598,14 @@
     <input class="text" id="isName" maxlength="200" autocomplete="off">
     <label class="field">Значок</label>
     <div class="emojis" id="isEmojis"></div>
+    <div class="row">
+      <button class="btn-wide" id="isSplit">✂️ Розділити</button>
+      <button class="btn-wide" id="isMerge">🔗 Склеїти з попереднім</button>
+    </div>
+    <div id="isSplitBox" class="hidden">
+      <p class="small">Натисни слово, з якого починається другий товар:</p>
+      <div class="split-words" id="isSplitWords"></div>
+    </div>
     <button class="btn-wide" id="isJunk">Це не покупка — більше не додавати</button>
     <button class="btn-wide danger" id="isDelete">Видалити</button>
   </div></div>
@@ -1642,7 +1653,8 @@ function mergeBrands(arr) {
   for (const p of arr) {
     const t = p.trim().split(/\s+/), b = normW(t[0] || '');
     const prevE = out.length ? lexEmoji(out[out.length - 1]) : null;
-    if (t.length === 1 && BRAND_SET.has(b) && prevE && emoGroup(prevE) === emoGroup(LEX_EMO.get(b))) out[out.length - 1] += ' ' + p.trim();
+    const learnedJoin = out.length && t.length === 1 && LEARN.join[b];
+    if (learnedJoin || (t.length === 1 && BRAND_SET.has(b) && prevE && emoGroup(prevE) === emoGroup(LEX_EMO.get(b)))) out[out.length - 1] += ' ' + p.trim();
     else out.push(p);
   }
   return out;
@@ -1737,7 +1749,8 @@ function splitMixed(name) {
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i], prev = cur[cur.length - 1];
     const c = (prev && PREP.test(prev)) ? null : wordCat(t);
-    if (c && cat && emoGroup(c) !== emoGroup(cat) && !COMPLEMENT_FIRST.has(cat)) { out.push(cur.join(' ')); cur = []; cat = null; }
+    const learnedCut = cur.length && LEARN.split[normW(t)] && !(prev && PREP.test(prev)) && !LEARN.join[normW(t)];
+    if (learnedCut || (c && cat && emoGroup(c) !== emoGroup(cat) && !COMPLEMENT_FIRST.has(cat) && !LEARN.join[normW(t)])) { out.push(cur.join(' ')); cur = []; cat = null; }
     cur.push(t);
     if (c && !cat && !(prev && PREP.test(prev))) cat = c;
   }
@@ -1752,13 +1765,17 @@ const VOWELS = /[аяуюиіїеєоьйы]$/;
 const LEARN_KEY = 'denok-shop-learn';
 let LEARN = (() => { try { return JSON.parse(localStorage.getItem(LEARN_KEY)) || {}; } catch { return {}; } })();
 LEARN.junk = LEARN.junk || {}; LEARN.known = LEARN.known || {}; LEARN.fix = LEARN.fix || {}; LEARN.unstop = LEARN.unstop || {};
+LEARN.ex = LEARN.ex || {}; LEARN.split = LEARN.split || {}; LEARN.join = LEARN.join || {};
 for (const k of Object.keys(LEARN.junk)) if (LEARN.junk[k] < 2) delete LEARN.junk[k];      // старое правило «удалил 1 раз» — забываем
 // Встроенные слова, которые ты убрал из исключений
 function applyUnstop() { STOP.clear(); for (const w of STOP_BASE) if (!LEARN.unstop[w]) STOP.add(w); }
 applyUnstop();
 /* Выученное хранится как обычные записи (вид «learn»): так оно попадает в бекап и синхронизацию.
-   Запись: { id: 'junk:яйця', t: 'junk' | 'known' | 'fix' | 'unstop', w: слово, v: значение } */
-const LEARN_TYPES = ['junk', 'known', 'fix', 'unstop'];
+   Запись: { id: 'junk:яйця', t: 'junk' | 'known' | 'fix' | 'unstop', w: слово, v: значение }
+   ex    — твоя исправленная диктовка: w = что сказал, v = JSON {i: [покупки], at} (примеры для нейросети)
+   split — слово, с которого начинается новая покупка («нон-стоп» после «хліб»)
+   join  — слово, которое приклеивается к предыдущей покупке («галичина» после «молоко») */
+const LEARN_TYPES = ['junk', 'known', 'fix', 'unstop', 'ex', 'split', 'join'];
 let learnReady = false;              // до загрузки базы ничего не записываем
 function saveLearn() {
   try { localStorage.setItem(LEARN_KEY, JSON.stringify(LEARN)); } catch {}
@@ -1772,7 +1789,7 @@ function saveLearn() {
 }
 // Собрать выученное из записей (после загрузки, синхронизации, импорта)
 function learnFromStore() {
-  const L = { junk: {}, known: {}, fix: {}, unstop: {} };
+  const L = { junk: {}, known: {}, fix: {}, unstop: {}, ex: {}, split: {}, join: {} };
   for (const r of S.learn.values()) if (!r.deleted && L[r.t]) L[r.t][r.w] = r.v;
   LEARN = L;
   applyUnstop();
@@ -1871,6 +1888,84 @@ function cleanItem(name) {
 }
 
 const liveItems = () => [...S.items.values()].filter(x => !x.deleted);
+
+/* ---------- Учимся на твоих правках: диктовка → правильный список ---------- */
+// Что получилось из диктовки сразу (только на этом устройстве, последние 60). Удаление ничего не учит.
+const DICT_KEY = 'denok-dicts';
+const dictSnaps = () => { try { return JSON.parse(localStorage.getItem(DICT_KEY)) || {}; } catch { return {}; } };
+function dictSnap(dict, names) {
+  const s = dictSnaps(); s[dict] = { i: names, at: Date.now() };
+  const keys = Object.keys(s).sort((a, b) => s[b].at - s[a].at);
+  for (const k of keys.slice(60)) delete s[k];
+  try { localStorage.setItem(DICT_KEY, JSON.stringify(s)); } catch {}
+}
+// Поправить пример этой диктовки: fn получает список покупок и возвращает исправленный
+function learnEx(it, fn) {
+  if (!it || !it.dict) return;
+  let list = null;
+  try { list = LEARN.ex[it.dict] ? JSON.parse(LEARN.ex[it.dict]).i : null; } catch {}
+  if (!list) { const s = dictSnaps()[it.dict]; list = s ? s.i : null; }
+  if (!list) return;
+  const next = fn(list.slice());
+  if (!next) return;
+  LEARN.ex[it.dict] = JSON.stringify({ i: next, at: Date.now() });
+  const keys = Object.keys(LEARN.ex).sort((a, b) => exAt(b) - exAt(a));
+  for (const k of keys.slice(80)) delete LEARN.ex[k];      // храним 80 последних примеров
+  saveLearn();
+}
+const exAt = k => { try { return JSON.parse(LEARN.ex[k]).at || 0; } catch { return 0; } };
+const sameName = (a, b) => normW(a).trim() === normW(b).trim();
+const lowFirst = s => s.charAt(0).toLowerCase() + s.slice(1);
+const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+// ✂️ Разделить покупку: k — номер слова, с которого начинается вторая
+async function splitItem(id, k) {
+  const it = S.items.get(id);
+  if (!it || it.deleted) return;
+  const toks = it.name.split(/\s+/).filter(Boolean);
+  if (k < 1 || k >= toks.length) return;
+  const a = toks.slice(0, k).join(' '), b = capFirst(toks.slice(k).join(' '));
+  const w = normW(toks[k]);
+  LEARN.split[w] = 1; delete LEARN.join[w];
+  learnEx(it, l => { const i = l.findIndex(x => sameName(x, it.name)); if (i < 0) return null; l.splice(i, 1, a, b); return l; });
+  const now = Date.now();
+  await save([
+    ['items', { ...it, name: a, src: null, emoji: itemEmoji(a) }],
+    ['items', { id: newId(), created: now, name: b, src: null, emoji: itemEmoji(b), done: !!it.done, doneAt: it.doneAt || null, order: (Number(it.order) || 0) + 0.001, ...(it.dict ? { dict: it.dict } : {}) }],
+  ]);
+  haptic(); render();
+  toast(`Розділено: ${a} · ${b}`);
+}
+// Предыдущая покупка в списке (по порядку «треба купити»)
+function prevItem(it) {
+  const list = liveItems().filter(x => !!x.done === !!it.done).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
+  const i = list.findIndex(x => x.id === it.id);
+  return i > 0 ? list[i - 1] : null;
+}
+// 🔗 Склеить с предыдущей: «Молоко» + «Галичина» → «Молоко галичина»
+async function mergeItem(id) {
+  const it = S.items.get(id);
+  if (!it || it.deleted) return;
+  const p = prevItem(it);
+  if (!p) { toast('Над цим товаром нічого немає'); return; }
+  const name = p.name + ' ' + lowFirst(it.name);
+  const toks = it.name.split(/\s+/).filter(Boolean);
+  if (toks.length === 1) { const w = normW(toks[0]); LEARN.join[w] = 1; delete LEARN.split[w]; }
+  if (p.dict && p.dict === it.dict) learnEx(it, l => {
+    const i = l.findIndex(x => sameName(x, p.name)), j = l.findIndex(x => sameName(x, it.name));
+    if (i < 0 || j < 0) return null;
+    l[i] = name; l.splice(j, 1); return l;
+  });
+  else saveLearn();
+  await save([['items', { ...p, name, src: null, emoji: p.emoji || itemEmoji(name) }], ['items', tomb(it.id)]]);
+  haptic(); render();
+  toast(`Склеєно: ${name}`);
+}
+// Свои примеры для нейросети: последние исправленные диктовки
+function userShots(n = 10) {
+  return Object.keys(LEARN.ex).sort((a, b) => exAt(b) - exAt(a)).slice(0, n).reverse()
+    .map(k => { try { return [k, JSON.parse(LEARN.ex[k]).i.map(lowFirst)]; } catch { return null; } })
+    .filter(x => x && x[1].length);
+}
 /* ---------- Нейромережа на телефоне (WebLLM + Qwen3, всё локально) ---------- */
 // Библиотека грузится с cdn.jsdelivr.net, модель — с huggingface.co, один раз; дальше всё из кеша браузера.
 // Текст диктовки никуда не отправляется: модель считает на видеочипе телефона.
@@ -1934,8 +2029,11 @@ async function llmDelete() {
 // Ответ модели → покупки. Слова, которых не было в диктовке, выкидываются (модель не должна выдумывать).
 async function llmItems(text) {
   if (llm.state !== 'ready') return null;
-  const msgs = [{ role: 'system', content: LLM_SYS }];
-  for (const [q, a] of LLM_SHOTS) msgs.push({ role: 'user', content: q }, { role: 'assistant', content: JSON.stringify(a) });
+  // Твои исключения — прямо в правила; твои исправленные диктовки — последними примерами (они важнее всего)
+  const junk = Object.keys(LEARN.junk).filter(k => LEARN.junk[k] >= 2).slice(-40);
+  const sys = LLM_SYS + (junk.length ? `\n6. Це НЕ товари, ніколи не додавай їх: ${junk.join(', ')}.` : '');
+  const msgs = [{ role: 'system', content: sys }];
+  for (const [q, a] of [...LLM_SHOTS, ...userShots(10)]) msgs.push({ role: 'user', content: q }, { role: 'assistant', content: JSON.stringify(a) });
   msgs.push({ role: 'user', content: text });
   const ask = llm.eng.chat.completions.create({ messages: msgs, temperature: 0, max_tokens: 300, extra_body: { enable_thinking: false } });
   const r = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 25000))]);
@@ -2008,7 +2106,10 @@ async function addItems(text, byWords = false) {
   if (!got.length) { if (String(text).trim()) toast('Тут немає покупок'); return 0; }
   const now = Date.now();
   const top = Math.max(0, ...liveItems().map(x => Number(x.order) || 0));
-  await save(got.map((g, i) => ['items', { id: newId(), created: now + i, name: g.name, src: g.from || null, emoji: itemEmoji(g.name), done: false, doneAt: null, order: top + 1 + i }]));
+  // Голосовая диктовка: запоминаем, что сказано и что получилось — если потом поправишь, это станет примером
+  const dict = byWords ? normW(text).replace(/\s+/g, ' ').trim().slice(0, 300) : null;
+  if (dict) dictSnap(dict, got.map(g => g.name));
+  await save(got.map((g, i) => ['items', { id: newId(), created: now + i, name: g.name, src: g.from || null, emoji: itemEmoji(g.name), done: false, doneAt: null, order: top + 1 + i, ...(dict ? { dict } : {}) }]));
   haptic();
   renderShop();
   const fixes = got.filter(g => g.from).map(g => `${g.from} → ${g.name}`);
@@ -2153,6 +2254,9 @@ function openItem(id) {
   if (!it) return;
   editItemId = id; editItemEmoji = it.emoji || itemEmoji(it.name); itemEmojisAll = false;
   $('isName').value = it.name;
+  $('isSplitBox').classList.add('hidden');
+  $('isMerge').disabled = !prevItem(it);
+  $('isMerge').style.opacity = prevItem(it) ? '' : '.4';
   renderItemEmojis();
   $('itemSheet').classList.add('open');
 }
@@ -2166,6 +2270,7 @@ $('isSave').addEventListener('click', async () => {
   if (normW(name) !== normW(it.name)) {
     LEARN.fix[normW(it.src || it.name)] = name;            // в следующий раз — сразу так
     if (it.src) LEARN.fix[normW(it.name)] = name;
+    learnEx(it, l => { const i = l.findIndex(x => sameName(x, it.name)); if (i < 0) return null; l[i] = name; return l; });
     learnKnown(name);
   }
   await save([['items', { ...it, name, src: null, emoji: editItemEmoji || itemEmoji(name) }]]);
@@ -2212,6 +2317,19 @@ $('junkOpen').addEventListener('click', () => { $('jkSearch').value = ''; render
 $('jkClose').addEventListener('click', () => { $('junkSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); });
 $('jkSearch').addEventListener('input', renderJunk);
 
+$('isSplit').addEventListener('click', () => {
+  const it = S.items.get(editItemId);
+  if (!it) return;
+  const toks = it.name.split(/\s+/).filter(Boolean);
+  if (toks.length < 2) { toast('Тут одне слово — нема що розділяти'); return; }
+  const go = k => { const id = editItemId; closeItem(); splitItem(id, k); };
+  if (toks.length === 2) return go(1);
+  const box = $('isSplitWords');
+  box.innerHTML = '';
+  toks.forEach((t, k) => box.append(el('button', { text: t, onclick: () => { if (k) go(k); } })));
+  $('isSplitBox').classList.remove('hidden');
+});
+$('isMerge').addEventListener('click', () => { const id = editItemId; closeItem(); mergeItem(id); });
 $('isDelete').addEventListener('click', async () => {
   if (!editItemId) return;
   const id = editItemId;
@@ -2224,6 +2342,7 @@ async function markNotItem(id) {
   if (!it || it.deleted) return;
   for (const k of new Set([normW(it.name), normW(it.src || it.name)])) LEARN.junk[k] = 2;
   for (const w of normW(it.name).split(/\s+/)) delete LEARN.known[w];
+  learnEx(it, l => l.filter(x => !sameName(x, it.name)));
   saveLearn(); fuzzyCache.clear();
   await save([['items', tomb(it.id)]]);
   render();
