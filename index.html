@@ -1636,16 +1636,32 @@ function splitWords(chunk) {
   });
   return groups.map(g => g.toks.join(' '));
 }
+// Марка отдельным куском после товара той же категории — часть этого товара («молоко» + «галичина»)
+function mergeBrands(arr) {
+  const out = [];
+  for (const p of arr) {
+    const t = p.trim().split(/\s+/), b = normW(t[0] || '');
+    const prevE = out.length ? lexEmoji(out[out.length - 1]) : null;
+    if (t.length === 1 && BRAND_SET.has(b) && prevE && emoGroup(prevE) === emoGroup(LEX_EMO.get(b))) out[out.length - 1] += ' ' + p.trim();
+    else out.push(p);
+  }
+  return out;
+}
+// Одни числа («2», «2 літри», «20 відсотків») без товара
+const isNumTail = s => { const t = s.split(/\s+/).filter(x => x && !STOP.has(normW(x))); return t.some(x => NUM.test(x)) && t.every(x => NUM.test(x) || UNIT.test(x) || /^(відсот|процент)/i.test(x)); };
 function parseItems(text, byWords = false, withInfo = false) {
   const out = [];
   const chunks = String(text).replace(/(^|\s)(і|и)?\s*(так\s+далі|так\s+далее|т\.\s*д\.?|тд)(?=\s|$|[,.;!?])/gi, ',')
-    .replace(/\s+(і|й|та|и|а також|також|плюс|ще)\s+/gi, ',').split(/[,;.!?\n]+/);
+    .replace(/\s+(і|й|та|и|а також|також|плюс|ще)\s+/gi, ',').split(/(?:(?<!\d)[.,]|[.,](?!\d)|[;!?\n])+/);   // «2.5» не рвём
   for (let c of chunks) {
     c = c.trim();
     for (let k = 0; k < 3; k++) c = c.replace(FILLER, '');
     if (!c) continue;
-    for (const w of byWords ? splitWords(c) : [c]) {
-      const c = cleanItem(w.trim().replace(/\s+/g, ' '));
+    for (const w of byWords ? mergeBrands(splitWords(c).flatMap(splitMixed)) : [c]) {
+      const raw = w.trim().replace(/\s+/g, ' ');
+      // число без товара — хвост предыдущей покупки («хліб 2»), а если её нет — выбрасываем
+      if (isNumTail(raw)) { if (out.length) { if (withInfo) out[out.length - 1].name += ' ' + raw; else out[out.length - 1] += ' ' + raw; } continue; }
+      const c = cleanItem(raw);
       if (!c) continue;
       const name = c.name.charAt(0).toUpperCase() + c.name.slice(1);
       if (withInfo) out.push({ name, from: c.from }); else out.push(name);
@@ -1665,8 +1681,69 @@ const STOP_BASE = new Set(STOP);
 const normW = w => w.toLowerCase().replace(/ё/g, 'е').replace(/[’ʼ`]/g, "'");
 const LEX_EMO = new Map();
 for (const line of PRODUCTS_RAW.split('\n')) { const [e, ws] = line.split('|'); for (const w of ws.split(' ')) if (!LEX_EMO.has(w)) LEX_EMO.set(w, e); }
+// Популярные марки (Украина): марка → категория. «хліб нон-стоп» — два товара, «молоко галичина» — один.
+const BRANDS_RAW = `🥛|галичина яготинське яготинська простоквашино президент волошкове лактонія данон даноне активіа активия растішка ферма пирятин звенигора комо злагода біла-лінія
+🧀|шостка шосткинський
+🍫|рошен roshen світоч мілка milka корона снікерс сникерс марс твікс баунті кіткат кіт-кат кіндер kinder нутелла нутела мілкі-вей
+🍪|конті konti бісквіт-шоколад
+🥤|нон-стоп нонстоп non-stop кока-кола кока-колу кока-коли кока-колою монстр monster ред-бул редбул red-bull бьорн burn пепсі pepsi coca-cola спрайт sprite фанта fanta живчик
+💧|моршинська моршинка боржомі борджомі миргородська поляна свалява трускавецька
+🧃|сандора sandora садочок джаффа jaffa річ rich
+🍺|оболонь чернігівське львівське арсенал рогань зіберт хайнекен heineken карлсберг
+🥃|немиров немирофф nemiroff хортиця медофф
+🍷|шабо коблево болград
+☕|якобс jacobs нескафе nescafe лавацца lavazza чорна-карта
+🍵|ахмад ahmad ліптон lipton грінфілд greenfield
+🍜|мівіна мивина
+🥫|торчин чумак верес щедро
+🌭|глобино бащинський м'ясна-гільдія
+🍗|ряба наша-ряба гаврилівські
+🍿|лейс lays читос cheetos принглс pringles флінт
+🧽|ферри фейрі fairy доместос domestos ваніш vanish персил persil аріель ariel тайд tide
+🧴|нівея nivea гарньє garnier хеден-шолдерс
+🪥|колгейт colgate бленд-а-мед сплат splat
+👶|памперс pampers хагіс huggies
+🧻|зева zewa
+🩸|олвейс always
+🪒|жилет gillette
+🐾|віскас whiskas педігрі pedigree роял-канін кітікет`;
+const BRAND_SET = new Set();
+for (const line of BRANDS_RAW.split('\n')) { const [e, ws] = line.split('|'); for (const w of ws.split(' ')) { BRAND_SET.add(w); LEX_EMO.set(w, e); STOP_BASE.delete(w); STOP.delete(w); } }
+// Марки из двух слов iPhone пишет раздельно — склеиваем: «нон стоп» → «нон-стоп»
+const BRAND_JOIN = [...BRAND_SET].filter(w => w.includes('-')).map(w => [new RegExp('(^|[\\s,])' + w.split('-').join("[\\s-]+") + '(?=[\\s,.!?]|$)', 'gi'), '$1' + w]);
+const joinBrands = text => BRAND_JOIN.reduce((t, [re, to]) => t.replace(re, to), String(text));
 const LEX = [...LEX_EMO.keys()];
 const LEX_SET = new Set(LEX);
+// Группы категорий: внутри группы два слова — это один товар («масло галичина», «ковбаса шинка»)
+const EMO_GROUP = {};
+for (const g of ['🥛🍶🧀🧈🍦', '🍞🥖🥐🥯🫓🥨', '🥞🧇🍪🍰🎂🧁🥧🍩🍬🍫🍭🍯🫙🥮🍮', '🧂🌾🍚🍝🍜🫘🌽🥫🫗🧪', '🥩🍗🥓🌭🍖🥟', '🐟🍣🦐🦑🦀🦞🦪', '☕🍵🧋🧉', '🍿🥔'])
+  for (const e of g.match(/\p{Extended_Pictographic}️?/gu)) EMO_GROUP[e] = g;
+const emoGroup = e => EMO_GROUP[e] || e;
+// После этих товаров второе слово — вкус/начинка, а не отдельная покупка («сік апельсина», «морозиво полуниця»)
+const COMPLEMENT_FIRST = new Set('🧃🍦🍰🎂🧁🥧🍩🍬🍫🍪🥞🧇🍕🍲🥣🥟🍝🍜🌯🥪🍔🧴🧼🧽🐾🍼🫙🍯🍮🥮'.match(/\p{Extended_Pictographic}️?/gu));
+// Категория слова-товара (null — не товар или похоже на прилагательное)
+function wordCat(w) {
+  const n = normW(w);
+  if (BRAND_SET.has(n)) return LEX_EMO.get(n);
+  if (n.length < 3 || STOP.has(n) || NUM.test(n) || UNIT.test(n) || PREP.test(n) || ADJ.test(n)) return null;
+  const d = lexMatch(n);
+  return d ? LEX_EMO.get(d) : null;
+}
+// «хліб нон-стоп», «цибуля часник» → два товара. Режем перед словом другой категории.
+function splitMixed(name) {
+  const toks = name.split(/\s+/).filter(Boolean);
+  const out = [];
+  let cur = [], cat = null;
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i], prev = cur[cur.length - 1];
+    const c = (prev && PREP.test(prev)) ? null : wordCat(t);
+    if (c && cat && emoGroup(c) !== emoGroup(cat) && !COMPLEMENT_FIRST.has(cat)) { out.push(cur.join(' ')); cur = []; cat = null; }
+    cur.push(t);
+    if (c && !cat && !(prev && PREP.test(prev))) cat = c;
+  }
+  if (cur.length) out.push(cur.join(' '));
+  return out;
+}
 const ENDINGS = ['', 'а', 'я', 'у', 'ю', 'и', 'і', 'ї', 'е', 'є', 'о', 'ів', 'ей', 'ок', 'ом', 'ем', 'ою', 'ам', 'ям', 'ах', 'ях', 'ами', 'ями', 'ки', 'ку', 'ь',
   'ої', 'ій', 'ий', 'ого', 'ому', 'им', 'их', 'ими', 'ую', 'ая', 'ое', 'ые', 'ой'];   // + окончания прилагательных: «зубної пасти»
 const VOWELS = /[аяуюиіїеєоьйы]$/;
@@ -1787,6 +1864,7 @@ function cleanItem(name) {
   while (toks.length && drop(toks[toks.length - 1])) toks.pop();
   toks = toks.filter(t => !STOP.has(normW(t)));
   if (!toks.length || toks.every(t => !/[a-zа-яіїєґ0-9]/i.test(t))) return null;
+  if (isNumTail(toks.join(' '))) return null;   // одни числа — не покупка
   const out = toks.map(fixWord).join(' ');
   if (isJunkName(out) || isJunkName(name)) return null;
   return { name: out, from: normW(out) !== normW(toks.join(' ')) ? toks.join(' ') : null };
@@ -1811,6 +1889,12 @@ const LLM_SHOTS = [
   ['короче возьми сосиски молочные кетчуп хайнц и это всё', ['сосиски молочные', 'кетчуп хайнц']],
   ['порошок для прання ариель серветки вологі', ['порошок для прання ариель', 'серветки вологі']],
   ['сік апельсиновий дві пачки', ['сік апельсиновий дві пачки']],
+  ['е-е сметану ой ні йогурт і як його гречки кіло два', ['йогурт', 'гречки кіло два']],
+  ['олія щедро цибуля морква бо закінчилось', ['олія щедро', 'цибуля', 'морква']],
+  ['пиво львівське три пляшки горішки солоні', ['пиво львівське три пляшки', 'горішки солоні']],
+  ['хліб нон-стоп сосиски', ['хліб', 'нон-стоп', 'сосиски']],
+  ["слухай я не пам'ятаю що ще а печиво", ['печиво']],
+  ['капуста пекінська огірки зелень на окрошку', ['капуста пекінська', 'огірки', 'зелень на окрошку']],
 ];
 const llm = { state: 'off', eng: null, text: '', model: '' };
 const llmOn = () => localStorage.getItem(LLM_KEY) === '1';
@@ -1857,16 +1941,34 @@ async function llmItems(text) {
   const r = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 25000))]);
   const raw = r.choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/, '');
   const arr = JSON.parse(raw.match(/\[[\s\S]*\]/)[0]);
-  const said = new Set(normW(text).split(/\s+/));
+  const saidList = normW(text).split(/\s+/).filter(Boolean);
+  const said = new Set(saidList);
+  // Модель иногда меняет окончание («гречку» → «гречка»). Возвращаем сказанное слово; совсем чужое — выкидываем.
+  const back = t => {
+    const n = normW(t);
+    if (said.has(n)) return t;
+    let best = null, bd = 9;
+    for (const w of saidList) {
+      if (w.length < 3 || w.slice(0, 3) !== n.slice(0, 3)) continue;
+      const d = editDist(n, w, 3);
+      if (d < bd) { bd = d; best = w; }
+    }
+    return best && bd <= Math.max(2, Math.floor(n.length / 3)) ? best : null;
+  };
   const parts = [];
   for (const s of arr) {
     if (typeof s !== 'string') continue;
-    const toks = s.split(/\s+/).filter(t => said.has(normW(t)));
+    const toks = s.split(/\s+/).map(back).filter(Boolean);
     if (!toks.length) continue;
     // «шість пляшок», «три штуки», «20 відсотків» отдельно — это хвост предыдущего товара
-    const tail = toks.every(t => NUM.test(t) || UNIT.test(t) || /^(відсот|процент|пляш|бутыл|штук)/i.test(t));
+    const tail = isNumTail(toks.join(' ')) || toks.every(t => NUM.test(t) || UNIT.test(t) || /^(відсот|процент|пляш|бутыл|штук)/i.test(t));
     if (tail && parts.length) parts[parts.length - 1].tail.push(...toks);
-    else parts.push({ head: toks.join(' '), tail: [] });
+    else for (const piece of splitMixed(toks.join(' '))) {
+      // отдельная марка после товара той же категории — часть его («чипси» + «лейс»)
+      const last = parts[parts.length - 1];
+      if (last && !last.tail.length && mergeBrands([last.head, piece]).length === 1) last.head += ' ' + piece;
+      else parts.push({ head: piece, tail: [] });
+    }
   }
   const out = [];
   for (const p of parts) {
@@ -1882,7 +1984,7 @@ $('llmDel').addEventListener('click', llmDelete);
 $('llmTest').addEventListener('keydown', async e => {
   if (e.key !== 'Enter' || e.isComposing) return;
   e.preventDefault();
-  const t = $('llmTest').value.trim(); if (!t) return;
+  const t = joinBrands($('llmTest').value.trim()); if (!t) return;
   const alg = parseItems(t, true).join(' · ');
   $('llmOut').textContent = '…';
   let nn = 'не завантажена';
@@ -1893,6 +1995,7 @@ llmInfo();
 if (llmOn()) setTimeout(llmLoad, 1500);
 
 async function addItems(text, byWords = false) {
+  text = joinBrands(text);
   let got = null;
   addItems.by = '';
   if (byWords && llm.state === 'ready') {
@@ -2148,8 +2251,8 @@ function micUI(on, left) {
 async function finishMic() {
   if (!mic || mic.done) return;
   const m = mic; m.done = true; mic = null;
-  clearInterval(m.timer);
-  try { m.rec && m.rec.abort(); } catch {}
+  clearInterval(m.timer); clearTimeout(m.wd);
+  closeRec(m.rec);
   micUI(false);
   let text = [...m.parts, m.cur].filter(Boolean).join(' ');
   const cut = text.search(MIC_END);
@@ -2162,13 +2265,39 @@ ${addItems.by}` : '');
     clearTimeout(finishMic.hintT); finishMic.hintT = setTimeout(() => { if (!mic) $('shopHint').textContent = ''; }, 12000);
   }
 }
-function micListen() {
+// iPhone закрывает распознавание не сразу. Если новое запустить, пока старое ещё держит микрофон,
+// новое «глохнет»: показывает, что слушает, но слов не приходит. Поэтому ждём, пока старое закроется.
+let recClosing = null;     // Promise — пока предыдущее распознавание закрывается
+function closeRec(r) {
+  if (!r || r.closed) return;
+  r.closed = true;
+  recClosing = new Promise(res => {
+    const t = setTimeout(res, 1200);                 // на случай, если конец так и не придёт
+    r.onend = () => { clearTimeout(t); res(); };
+    r.onresult = r.onerror = null;
+  }).then(() => { recClosing = null; });
+  try { r.abort(); } catch { recClosing = null; }
+}
+const MIC_WD_MS = 5000;    // ни одного слова за 5 с после запуска — тихо перезапускаем распознавание
+async function micListen() {
   const m = mic;
+  if (recClosing) await recClosing;
+  if (m.done || mic !== m) return;
   const r = new SpeechRec();
   m.rec = r; m.cur = ''; m.started = Date.now();
   r.lang = 'uk-UA'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+  clearTimeout(m.wd);
+  m.wd = setTimeout(() => {
+    if (m.done || m.rec !== r || r.gotResult) return;
+    m.restarts = (m.restarts || 0) + 1;
+    if (m.restarts > 8) return;                      // дальше не дёргаем — пусть просто идёт таймер
+    if (m.cur) { m.parts.push(m.cur); m.cur = ''; }
+    closeRec(r);
+    micListen().catch(() => {});
+  }, MIC_WD_MS);
   r.onresult = e => {
     if (m.done) return;
+    r.gotResult = true; m.restarts = 0;
     const parts = [];
     for (const res of e.results) parts.push(res[0].transcript.trim());
     m.cur = parts.filter(Boolean).join(' ');       // iPhone режет речь на куски где попало — склеиваем пробелом
@@ -2181,11 +2310,12 @@ function micListen() {
     else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Мікрофон: ' + e.error);
   };
   r.onend = () => {
-    if (m.done) return;
+    if (m.done || m.rec !== r) return;
+    r.closed = true;
     if (m.cur) { m.parts.push(m.cur); m.cur = ''; }
     // iPhone сам останавливает распознавание после паузы — запускаем снова, пока не прошла минута
     m.quick = Date.now() - m.started < 400 ? (m.quick || 0) + 1 : 0;
-    if (Date.now() < m.end && m.quick < 5) { try { micListen(); return; } catch {} }
+    if (Date.now() < m.end && m.quick < 5) { micListen().catch(() => finishMic()); return; }
     finishMic();
   };
   r.start();
@@ -2200,10 +2330,9 @@ function startMic() {
   }
   haptic();
   mic = { parts: [], cur: '', end: Date.now() + MIC_MS, done: false };
-  try { micListen(); }
-  catch (err) { mic = null; micUI(false); toast('Мікрофон не запустився'); return; }
-  micUI(true, MIC_MS);
   const m = mic;
+  micListen().catch(() => { if (mic === m) { m.aborted = true; finishMic(); } toast('Мікрофон не запустився'); });
+  micUI(true, MIC_MS);
   m.timer = setInterval(() => { const left = m.end - Date.now(); if (left <= 0) finishMic(); else if (!m.done) micUI(true, left); }, 1000);
 }
 $('micBtn').addEventListener('click', startMic);
