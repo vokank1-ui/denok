@@ -2409,6 +2409,7 @@ async function micListen() {
   m.wd = setTimeout(() => {
     if (m.done || m.rec !== r || r.gotResult) return;
     m.restarts = (m.restarts || 0) + 1;
+    if (m.restarts >= 2 && !m.anyResult) micReloadUI(true);   // 10 с тишины — скорее всего микрофон «завис» после сворачивания
     if (m.restarts > 8) return;                      // дальше не дёргаем — пусть просто идёт таймер
     if (m.cur) { m.parts.push(m.cur); m.cur = ''; }
     closeRec(r);
@@ -2416,7 +2417,7 @@ async function micListen() {
   }, MIC_WD_MS);
   r.onresult = e => {
     if (m.done) return;
-    r.gotResult = true; m.restarts = 0;
+    r.gotResult = true; m.restarts = 0; m.anyResult = true; micReloadUI(false);
     const parts = [];
     for (const res of e.results) parts.push(res[0].transcript.trim());
     m.cur = parts.filter(Boolean).join(' ');       // iPhone режет речь на куски где попало — склеиваем пробелом
@@ -2440,8 +2441,28 @@ async function micListen() {
   r.start();
 }
 function stopMic() { finishMic(); }
+// iPhone: после сворачивания приложения микрофон у распознавания речи часто «отваливается» —
+// оно показывает, что слушает, но звука нет. Поэтому: при сворачивании останавливаем, а при следующем
+// запуске сначала будим микрофон напрямую (открыть и сразу закрыть), и только потом слушаем.
+let micWake = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { micWake = true; if (mic) finishMic(); }
+});
+window.addEventListener('pagehide', () => { micWake = true; if (mic) finishMic(); });
+// Кнопка на крайний случай: перезапустить приложение (всё уже сохранено)
+let micReloadBtn = null;
+function micReloadUI(show) {
+  if (!show) { if (micReloadBtn) micReloadBtn.classList.add('hidden'); return; }
+  if (!micReloadBtn) {
+    micReloadBtn = el('button', { class: 'btn-wide accent', text: '🔄 Не чує? Перезапустити мікрофон', onclick: async () => { if (mic) await finishMic(); location.reload(); } });
+  }
+  const big = !$('bigMicWrap').classList.contains('hidden');
+  (big ? $('bigMicWrap') : $('shopHint').parentNode).insertBefore(micReloadBtn, big ? null : $('shopHint').nextSibling);
+  micReloadBtn.classList.remove('hidden');
+}
 function startMic() {
   if (mic) { finishMic(); return; }
+  micReloadUI(false);
   if (!SpeechRec) {
     toast('Тут диктування недоступне — натисни 🎤 на клавіатурі');
     $('newItem').focus();
@@ -2450,7 +2471,14 @@ function startMic() {
   haptic();
   mic = { parts: [], cur: '', end: Date.now() + MIC_MS, done: false };
   const m = mic;
-  micListen().catch(() => { if (mic === m) { m.aborted = true; finishMic(); } toast('Мікрофон не запустився'); });
+  const go = () => micListen().catch(() => { if (mic === m) { m.aborted = true; finishMic(); } toast('Мікрофон не запустився'); });
+  const md = navigator.mediaDevices;
+  if (micWake && md && md.getUserMedia) {
+    micWake = false;
+    md.getUserMedia({ audio: true })
+      .then(s => s.getTracks().forEach(t => t.stop()), () => {})
+      .then(() => setTimeout(() => { if (mic === m && !m.done) go(); }, 250));
+  } else go();
   micUI(true, MIC_MS);
   m.timer = setInterval(() => { const left = m.end - Date.now(); if (left <= 0) finishMic(); else if (!m.done) micUI(true, left); }, 1000);
 }
