@@ -1576,7 +1576,7 @@ let SHOP_EMOJIS = ['🛒', ...new Set(ITEM_EMO.map(x => x[1]))];
 const FILLER = /^(ну|ще|також|треба|потрібно|нужно|надо|купити|купи|купить|взяти|візьми|возьми|мені|мне|будь ласка|пожалуйста)\s+/i;
 const NUM = /^(\d+([.,]\d+)?|один|одна|одне|одну|два|дві|две|три|чотири|четыре|п'ять|пять|шість|шесть|сім|семь|вісім|восемь|дев'ять|девять|десять|одинадцять|дванадцять|двенадцать|п'ятнадцять|пятнадцать|двадцять|двадцать|тридцять|тридцать|сорок|п'ятдесят|пятьдесят|сто|пів|пол|півтора|полтора|кілька|несколько|пару|пара|дюжину|дюжина|десяток)$/i;
 const UNIT = /^(кг|кіло\S*|кило\S*|г|гр|грам\S*|л|літр\S*|литр\S*|мл|шт|штук\S*|штуч\S*|пачк\S*|упаков\S*|банк\S*|баноч\S*|пляшк\S*|бутыл\S*|десят\S*|ящик\S*|пакет\S*|лот(ок|ка|ки|ків|ков|очок|очки)|коробк\S*|коробок|кул(ьок|ька|ьки|ьків)|сітк\S*|сетк\S*|рулон\S*|міш(ок|ка|ки|ків)|меш(ок|ка|ки|ков)|головк\S*|пуч(ок|ка|ки|ків|ков)|букет\S*|шмат(ок|ка|ки|ків)|кус(ок|ка|ки|ков)|пал(ка|ки|ок|очк\S*)|буханк\S*|блок\S*|порці\S*|порци\S*|відер|відро|ведр\S*|склянк\S*|стакан\S*|чашк\S*|ложк\S*|корзин\S*|кошик\S*|ящичок|відерце|тюбик\S*|флакон\S*|бутл\S*|балон\S*|туб\S*)$/i;
-const PREP = /^(для|з|із|зі|без|на|в|у|до|по|с|со|от|від)$/i;
+const PREP = /^(для|з|із|зі|без|на|в|у|до|по|с|со|от|від|за|про|під|над|под)$/i;
 const ADJ = /(ий|ій|ый|ой|ая|яя|ое|ее|ые|ие|ого|ої|их|ых|(льн|чн|бн|зн|тн|рн|жн|ськ|цьк|зьк|ов|ев)(а|е|і|ые|ая|ое))$/i;
 // Существительные с окончанием прилагательного — не клеим к следующему слову
 const NOUN_ADJ = /^(мороженое|морожене|пирожн\S*|шампанськ\S*|шампанск\S*|напій|напої)$/i;
@@ -1766,6 +1766,9 @@ const LEARN_KEY = 'denok-shop-learn';
 let LEARN = (() => { try { return JSON.parse(localStorage.getItem(LEARN_KEY)) || {}; } catch { return {}; } })();
 LEARN.junk = LEARN.junk || {}; LEARN.known = LEARN.known || {}; LEARN.fix = LEARN.fix || {}; LEARN.unstop = LEARN.unstop || {};
 LEARN.ex = LEARN.ex || {}; LEARN.split = LEARN.split || {}; LEARN.join = LEARN.join || {};
+// убрать ошибочно выученное: «за», «на» и т.п. как начало новой покупки (было до исправления)
+const cleanSplitLearn = () => { let ch = false; for (const w of Object.keys(LEARN.split)) if (w.length < 3 || /^(за|на|по|до|від|для|без|про|під|над|при|та|і|й|и|а|але|або|чи)$/.test(w)) { delete LEARN.split[w]; ch = true; } return ch; };
+cleanSplitLearn();
 for (const k of Object.keys(LEARN.junk)) if (LEARN.junk[k] < 2) delete LEARN.junk[k];      // старое правило «удалил 1 раз» — забываем
 // Встроенные слова, которые ты убрал из исключений
 function applyUnstop() { STOP.clear(); for (const w of STOP_BASE) if (!LEARN.unstop[w]) STOP.add(w); }
@@ -1792,6 +1795,7 @@ function learnFromStore() {
   const L = { junk: {}, known: {}, fix: {}, unstop: {}, ex: {}, split: {}, join: {} };
   for (const r of S.learn.values()) if (!r.deleted && L[r.t]) L[r.t][r.w] = r.v;
   LEARN = L;
+  if (cleanSplitLearn() && learnReady) setTimeout(saveLearn, 0);
   applyUnstop();
   if (typeof fuzzyCache !== 'undefined') fuzzyCache.clear();
   try { localStorage.setItem(LEARN_KEY, JSON.stringify(LEARN)); } catch {}
@@ -1812,8 +1816,17 @@ const isJunkName = n => (LEARN.junk[normW(n)] || 0) >= 2;
 function learnKnown(name) { for (const w of normW(name).split(/\s+/)) if (/^[а-яіїєґ']{3,}$/.test(w)) LEARN.known[w] = 1; saveLearn(); }
 
 // Слово похоже на словарное (с другим окончанием: «яблук», «молока», «хліба»)
+// Результат проверки запоминаем: слово по словарю ищется один раз, дальше — мгновенно
+const lexCache = new Map();
 function lexMatch(w) {
   if (LEX_SET.has(w)) return w;
+  if (lexCache.has(w)) return lexCache.get(w);
+  const r = lexMatch0(w);
+  if (lexCache.size > 5000) lexCache.clear();
+  lexCache.set(w, r);
+  return r;
+}
+function lexMatch0(w) {
   for (const d of LEX) {
     for (let k = 0; k <= 2 && k < d.length - 2; k++) {
       const cut = d.slice(d.length - k);
@@ -1888,6 +1901,37 @@ function cleanItem(name) {
 }
 
 const liveItems = () => [...S.items.values()].filter(x => !x.deleted);
+// Слово, с которого можно учиться «тут начинается новая покупка»: не короткое и не служебное
+const splitWordOk = w => w.length >= 3 && !STOP.has(w) && !PREP.test(w) && !NUM.test(w) && !UNIT.test(w);
+// Твои переименования из нескольких слов правят саму диктовку ДО разбора:
+// iPhone услышал «за жигалка», ты исправил на «зажигалка» — дальше нейросеть и алгоритм сразу видят «зажигалка»
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// iPhone иногда рвёт слово на два: «за жигалка», «туалетна я». Если два соседних куска вместе — товар
+// из словаря, а второй сам по себе товаром не является, — склеиваем ещё до разбора.
+function glueSplitWords(text) {
+  const t = String(text).split(/\s+/).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < t.length; i++) {
+    const a = t[i], b = t[i + 1];
+    if (b) {
+      const na = normW(a), nb = normW(b), ab = na + nb;
+      if (/^[а-яіїєґ']+$/.test(ab) && ab.length >= 5 && (na.length <= 4 || nb.length <= 3) && !lexMatch(nb) && !BRAND_SET.has(nb) && !(lexMatch(na) && na.length > 3) && lexMatch(ab)) {
+        out.push(a + b.toLowerCase()); i++; continue;
+      }
+    }
+    out.push(a);
+  }
+  return out.join(' ');
+}
+function phraseFix(text) {
+  let t = String(text);
+  const keys = Object.keys(LEARN.fix).filter(k => k.includes(' ')).sort((a, b) => b.length - a.length);
+  for (const k of keys) {
+    const re = new RegExp('(^|[\\s,.;!?])' + k.split(/\s+/).map(reEsc).join('\\s+') + '(?=[\\s,.;!?]|$)', 'giu');
+    t = t.replace(re, (m, pre) => pre + lowFirst(String(LEARN.fix[k])));
+  }
+  return t;
+}
 
 /* ---------- Учимся на твоих правках: диктовка → правильный список ---------- */
 // Что получилось из диктовки сразу (только на этом устройстве, последние 60). Удаление ничего не учит.
@@ -1925,7 +1969,7 @@ async function splitItem(id, k) {
   if (k < 1 || k >= toks.length) return;
   const a = toks.slice(0, k).join(' '), b = capFirst(toks.slice(k).join(' '));
   const w = normW(toks[k]);
-  LEARN.split[w] = 1; delete LEARN.join[w];
+  if (splitWordOk(w)) { LEARN.split[w] = 1; delete LEARN.join[w]; }   // «за», «на», «і» не учим — это обрывки
   learnEx(it, l => { const i = l.findIndex(x => sameName(x, it.name)); if (i < 0) return null; l.splice(i, 1, a, b); return l; });
   const now = Date.now();
   await save([
@@ -2030,10 +2074,10 @@ async function llmDelete() {
 async function llmItems(text) {
   if (llm.state !== 'ready') return null;
   // Твои исключения — прямо в правила; твои исправленные диктовки — последними примерами (они важнее всего)
-  const junk = Object.keys(LEARN.junk).filter(k => LEARN.junk[k] >= 2).slice(-40);
+  const junk = Object.keys(LEARN.junk).filter(k => LEARN.junk[k] >= 2).slice(-30);
   const sys = LLM_SYS + (junk.length ? `\n6. Це НЕ товари, ніколи не додавай їх: ${junk.join(', ')}.` : '');
   const msgs = [{ role: 'system', content: sys }];
-  for (const [q, a] of [...LLM_SHOTS, ...userShots(10)]) msgs.push({ role: 'user', content: q }, { role: 'assistant', content: JSON.stringify(a) });
+  for (const [q, a] of [...LLM_SHOTS, ...userShots(6)]) msgs.push({ role: 'user', content: q }, { role: 'assistant', content: JSON.stringify(a) });
   msgs.push({ role: 'user', content: text });
   const ask = llm.eng.chat.completions.create({ messages: msgs, temperature: 0, max_tokens: 300, extra_body: { enable_thinking: false } });
   const r = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 25000))]);
@@ -2082,7 +2126,7 @@ $('llmDel').addEventListener('click', llmDelete);
 $('llmTest').addEventListener('keydown', async e => {
   if (e.key !== 'Enter' || e.isComposing) return;
   e.preventDefault();
-  const t = joinBrands($('llmTest').value.trim()); if (!t) return;
+  const t = glueSplitWords(phraseFix(joinBrands($('llmTest').value.trim()))); if (!t) return;
   const alg = parseItems(t, true).join(' · ');
   $('llmOut').textContent = '…';
   let nn = 'не завантажена';
@@ -2093,10 +2137,14 @@ llmInfo();
 if (llmOn()) setTimeout(llmLoad, 1500);
 
 async function addItems(text, byWords = false) {
-  text = joinBrands(text);
+  text = glueSplitWords(phraseFix(joinBrands(text)));
   let got = null;
   addItems.by = '';
-  if (byWords && llm.state === 'ready') {
+  // 1–2 слова нейросеть не нужна: алгоритм справится мгновенно
+  const short = String(text).trim().split(/\s+/).filter(w => !STOP.has(normW(w))).length <= 2;
+  if (byWords && llm.state === 'ready' && short) {
+    addItems.by = '⚡ Коротка фраза — розібрав алгоритм';
+  } else if (byWords && llm.state === 'ready') {
     try { got = await llmItems(text); } catch { got = null; }
     addItems.by = got && got.length ? '🧠 Розібрала нейромережа' : '⚙️ Нейромережа не впоралась — розібрав алгоритм';
   } else if (byWords) {
