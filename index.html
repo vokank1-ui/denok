@@ -190,6 +190,7 @@
   .gv-empty { color: var(--muted); font-size: 14px; padding: 4px 2px; }
   .muted-c { color: var(--muted); text-align: center; margin-top: 22px; }
   .picklist { display: flex; flex-direction: column; gap: 8px; }
+  .jk-del { padding: 8px 12px; border-radius: 12px; background: var(--panel2); color: var(--danger); font-weight: 600; font-size: 14px; flex-shrink: 0; }
   .pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; background: var(--panel); text-align: left; }
   .pick .ck { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; color: transparent; }
   .pick.on .ck { background: var(--accent); border-color: var(--accent); color: #111; }
@@ -395,6 +396,10 @@
       <button class="dev-toggle" id="devToggle">⚙ Налаштування розробника ▸</button>
       <div id="devBox" class="hidden">
         <div class="box">
+          <p><b>Покупки</b></p>
+          <button class="btn-wide" id="junkOpen">🚫 Виключення — слова, які не стають покупками</button>
+        </div>
+        <div class="box">
           <p><b>Звички на «Сьогодні»</b></p>
           <div class="seg" id="layoutSeg"><button data-v="rows">▤ Смужки</button><button data-v="tiles">▦ Квадрати</button></div>
         </div>
@@ -554,6 +559,18 @@
   </div>
   <div class="sheet-body"><div>
     <div class="picklist" id="pkList"></div>
+  </div></div>
+</div>
+<div class="sheet" id="junkSheet">
+  <div class="sheet-head">
+    <button class="left" id="jkClose">Закрити</button>
+    <h3>Виключення</h3>
+    <span style="min-width:90px"></span>
+  </div>
+  <div class="sheet-body"><div>
+    <input class="text" id="jkSearch" placeholder="Пошук: наприклад, яйця" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <p class="small" id="jkInfo" style="color:var(--muted);margin:10px 2px"></p>
+    <div class="picklist" id="jkList"></div>
   </div></div>
 </div>
 <div class="sheet" id="itemSheet">
@@ -1095,7 +1112,7 @@ function bindTile(t, h) {
 /* ---------- Жесты: 1 нажатие, 2 нажатия, удержание (перетаскивание) ---------- */
 const DBL_MS = 260, HOLD_MS = 450;
 const SWIPE_MIN = 80;   // на сколько пикселей провести влево, чтобы удалить
-function bindGestures(node, { tap, dbl, hold, swipe }) {
+function bindGestures(node, { tap, dbl, hold, swipe, swipeRight }) {
   let holdT = null, tapT = null, sx = 0, sy = 0, swallow = false, sw = false, down = false, dx = 0;
   const stopHold = () => { clearTimeout(holdT); holdT = null; };
   const snapBack = () => {
@@ -1103,7 +1120,7 @@ function bindGestures(node, { tap, dbl, hold, swipe }) {
     node.style.transform = ''; node.style.opacity = '';
     setTimeout(() => { node.style.transition = ''; }, 220);
   };
-  if (swipe) node.classList.add('swipeable');
+  if (swipe || swipeRight) node.classList.add('swipeable');
   node.addEventListener('pointerdown', e => {
     if (e.button > 0 || DRAG) return;
     sx = e.clientX; sy = e.clientY; swallow = false; sw = false; down = true; dx = 0; stopHold();
@@ -1116,18 +1133,19 @@ function bindGestures(node, { tap, dbl, hold, swipe }) {
   // Палец поехал до удержания — это прокрутка, не перетаскивание
   node.addEventListener('pointermove', e => {
     if (holdT && Math.hypot(e.clientX - sx, e.clientY - sy) > 8) stopHold();
-    if (!swipe || !down || DRAG) return;
+    if (!(swipe || swipeRight) || !down || DRAG) return;
     dx = e.clientX - sx;
     const dy = e.clientY - sy;
-    if (!sw && dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.3) {      // ведём влево — смахивание
+    // Влево — удалить, вправо (если есть) — «це не покупка»
+    if (!sw && ((swipe && dx < -12) || (swipeRight && dx > 12)) && Math.abs(dx) > Math.abs(dy) * 1.3) {
       sw = true; stopHold(); clearTimeout(tapT); tapT = null;
       try { node.setPointerCapture(e.pointerId); } catch {}
       node.style.transition = 'none';
     }
     if (sw) {
-      const x = Math.min(0, dx);
+      const x = dx < 0 ? (swipe ? dx : 0) : (swipeRight ? dx : 0);
       node.style.transform = `translateX(${x}px)`;
-      node.style.opacity = String(Math.max(.35, 1 + x / (node.offsetWidth || 300)));
+      node.style.opacity = String(Math.max(.35, 1 - Math.abs(x) / (node.offsetWidth || 300)));
     }
   });
   node.addEventListener('pointerup', () => {
@@ -1135,12 +1153,15 @@ function bindGestures(node, { tap, dbl, hold, swipe }) {
     if (!sw) return;
     swallow = true; sw = false;
     setTimeout(() => { swallow = false; }, 400);     // click после отпускания может и не прийти
-    if (dx <= -SWIPE_MIN) {
+    const out = (dir, fn) => {
       haptic();
       node.style.transition = 'transform .18s ease-in, opacity .18s ease-in';
-      node.style.transform = 'translateX(-110%)'; node.style.opacity = '0';
-      setTimeout(swipe, 170);
-    } else snapBack();
+      node.style.transform = `translateX(${dir * 110}%)`; node.style.opacity = '0';
+      setTimeout(fn, 170);
+    };
+    if (swipe && dx <= -SWIPE_MIN) out(-1, swipe);
+    else if (swipeRight && dx >= SWIPE_MIN) out(1, swipeRight);
+    else snapBack();
   });
   node.addEventListener('pointercancel', () => { stopHold(); down = false; if (sw) { sw = false; snapBack(); } });
   node.addEventListener('contextmenu', e => e.preventDefault());
@@ -1641,7 +1662,9 @@ const VOWELS = /[аяуюиіїеєоьйы]$/;
 // Обучение (на этом устройстве): мусорные слова, знакомые слова, свои исправления
 const LEARN_KEY = 'denok-shop-learn';
 let LEARN = (() => { try { return JSON.parse(localStorage.getItem(LEARN_KEY)) || {}; } catch { return {}; } })();
-LEARN.junk = LEARN.junk || {}; LEARN.known = LEARN.known || {}; LEARN.fix = LEARN.fix || {};
+LEARN.junk = LEARN.junk || {}; LEARN.known = LEARN.known || {}; LEARN.fix = LEARN.fix || {}; LEARN.unstop = LEARN.unstop || {};
+for (const k of Object.keys(LEARN.junk)) if (LEARN.junk[k] < 2) delete LEARN.junk[k];      // старое правило «удалил 1 раз» — забываем
+for (const w of Object.keys(LEARN.unstop)) STOP.delete(w);                                 // встроенные слова, которые ты убрал из исключений
 const saveLearn = () => { try { localStorage.setItem(LEARN_KEY, JSON.stringify(LEARN)); } catch {} };
 const isJunkName = n => (LEARN.junk[normW(n)] || 0) >= 2;
 function learnKnown(name) { for (const w of normW(name).split(/\s+/)) if (/^[а-яіїєґ']{3,}$/.test(w)) LEARN.known[w] = 1; saveLearn(); }
@@ -1776,6 +1799,7 @@ function renderShop() {
         dbl: () => { haptic(); openItem(it.id); },
         hold: (x, y) => startDrag(t, box, '.tile', x, y, (from, to, ids) => moveItem(ids, from, to)),
         swipe: () => deleteItem(it.id),
+        swipeRight: () => markNotItem(it.id),     // вправо — «це не покупка»
       });
       box.append(t);
     }
@@ -1794,6 +1818,7 @@ function renderShop() {
         tap: () => toggleItem(it.id, row),
         dbl: () => { haptic(); openItem(it.id); },
         swipe: () => deleteItem(it.id),
+        swipeRight: () => markNotItem(it.id),     // вправо — «це не покупка»
       });
       box.append(row);
     }
@@ -1892,30 +1917,64 @@ $('isSave').addEventListener('click', async () => {
 async function deleteItem(id) {
   const it = S.items.get(id);
   if (!it || it.deleted) return;
-  // Удалили сразу после добавления, не купив, — похоже на лишнее слово
-  if (!it.done && Date.now() - it.created < 10 * 60 * 1000) {
-    for (const k of new Set([normW(it.name), normW(it.src || it.name)])) LEARN.junk[k] = (LEARN.junk[k] || 0) + 1;
-    saveLearn();
-  }
   await save([['items', tomb(id)]]);
   render();
 }
+/* ---------- Виключення: посмотреть, найти, убрать или добавить ---------- */
+const junkLearned = () => Object.keys(LEARN.junk).filter(k => LEARN.junk[k] >= 2).sort();
+function renderJunk() {
+  const q = normW($('jkSearch').value.trim());
+  const learned = junkLearned();
+  const rows = [];
+  for (const w of learned) if (!q || w.includes(q)) rows.push({ w, learned: true });
+  if (q) { let n = 0; for (const w of STOP) { if (n >= 150) break; if (w.includes(q) && !LEARN.junk[w]) { rows.push({ w, learned: false }); n++; } } }
+  rows.sort((a, b) => (b.learned - a.learned) || (a.w.indexOf(q) - b.w.indexOf(q)) || a.w.length - b.w.length || (a.w < b.w ? -1 : 1));
+  $('jkInfo').textContent = q
+    ? (rows.length ? `Знайдено: ${rows.length}${rows.length >= 150 ? '+' : ''}` : 'Такого слова у виключеннях немає')
+    : `Вивчені (ти позначив «Це не покупка»): ${learned.length}. Вбудованих слів: ${STOP.size} — шукай через пошук.`;
+  const box = $('jkList');
+  box.innerHTML = '';
+  if (q && !rows.some(r => r.w === q)) {
+    box.append(el('button', { class: 'pick', onclick: () => { LEARN.junk[q] = 2; delete LEARN.unstop[q]; saveLearn(); fuzzyCache.clear(); haptic(); toast(`«${q}» тепер не стане покупкою`); renderJunk(); } },
+      el('span', { class: 'pt' }, el('span', { text: `＋ Додати «${q}» у виключення` }))));
+  }
+  for (const r of rows) {
+    box.append(el('div', { class: 'pick' },
+      el('span', { class: 'pt' }, el('span', { text: r.w }), el('small', { text: r.learned ? 'вивчене' : 'вбудоване' })),
+      el('button', { class: 'jk-del', text: 'Прибрати', onclick: () => {
+        if (r.learned) delete LEARN.junk[r.w];
+        if (STOP.has(r.w)) { STOP.delete(r.w); LEARN.unstop[r.w] = 1; }
+        saveLearn(); fuzzyCache.clear(); haptic();
+        toast(`«${r.w}» знову може бути покупкою`);
+        renderJunk();
+      } })));
+  }
+}
+$('junkOpen').addEventListener('click', () => { $('jkSearch').value = ''; renderJunk(); $('junkSheet').classList.add('open'); });
+$('jkClose').addEventListener('click', () => { $('junkSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); });
+$('jkSearch').addEventListener('input', renderJunk);
+
 $('isDelete').addEventListener('click', async () => {
   if (!editItemId) return;
   const id = editItemId;
   closeItem();
   await deleteItem(id);
 });
-$('isJunk').addEventListener('click', async () => {
-  const it = S.items.get(editItemId);
-  if (!it) return closeItem();
+// «Це не покупка»: слово больше не станет покупкой, сама покупка удаляется
+async function markNotItem(id) {
+  const it = S.items.get(id);
+  if (!it || it.deleted) return;
   for (const k of new Set([normW(it.name), normW(it.src || it.name)])) LEARN.junk[k] = 2;
   for (const w of normW(it.name).split(/\s+/)) delete LEARN.known[w];
-  saveLearn();
+  saveLearn(); fuzzyCache.clear();
   await save([['items', tomb(it.id)]]);
-  closeItem();
   render();
   toast(`«${it.name}» більше не додаватиметься`);
+}
+$('isJunk').addEventListener('click', async () => {
+  const id = editItemId;
+  closeItem();
+  await markNotItem(id);
 });
 
 /* ---------- Диктовка: говоришь «яйця, хліб, борошно» — получаются три покупки ---------- */
