@@ -233,7 +233,7 @@
   .row { display: flex; gap: 8px; }
   .split-words { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
   .split-words button { padding: 10px 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font-size: 17px; }
-  .split-words button:first-child { opacity: .45; }
+  #isSplitWords button:first-child { opacity: .45; }
   .row > * { flex: 1; }
   .box { background: var(--panel); border-radius: 18px; padding: 14px; margin-bottom: 12px; }
   .box p { margin: 0 0 4px; }
@@ -418,6 +418,11 @@
           <div class="seg" id="layoutSeg"><button data-v="rows">▤ Смужки</button><button data-v="tiles">▦ Квадрати</button></div>
         </div>
         <div class="box">
+          <p><b>🙈 Прихований режим</b></p>
+          <p class="small">Назви й значки звичок, задач і цілей замінюються зірочками — щоб ніхто не прочитав через плече. Покупки та статистика (коли що виконано) лишаються. Тільки на цьому пристрої.</p>
+          <div class="seg" id="privSeg"><button data-v="0">👁 Звичайний</button><button data-v="1">✱ Прихований</button></div>
+        </div>
+        <div class="box">
           <p><b>Синхронізація</b></p>
           <p class="small" id="syncInfo"></p>
           <label class="field" for="syncRepo">Закритий репозиторій (логін/назва)</label>
@@ -600,7 +605,11 @@
     <div class="emojis" id="isEmojis"></div>
     <div class="row">
       <button class="btn-wide" id="isSplit">✂️ Розділити</button>
-      <button class="btn-wide" id="isMerge">🔗 Склеїти з попереднім</button>
+      <button class="btn-wide" id="isMerge">🔗 Склеїти з…</button>
+    </div>
+    <div id="isMergeBox" class="hidden">
+      <p class="small">З чим склеїти? Натисни товар:</p>
+      <div class="split-words" id="isMergeList"></div>
     </div>
     <div id="isSplitBox" class="hidden">
       <p class="small">Натисни слово, з якого починається другий товар:</p>
@@ -1003,6 +1012,12 @@ $('weekWrap').addEventListener('touchend', e => {
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goDay(addDays(viewDay, dx < 0 ? 7 : -7));
 }, { passive: true });
 
+/* ---------- Прихований режим: назви й значки звичок, задач і цілей — зірочками ---------- */
+// Только на этом устройстве. Покупки и сама статистика (что и когда выполнено) не прячутся.
+const PRIV_KEY = 'denok-private';
+let PRIV = localStorage.getItem(PRIV_KEY) === '1';
+const M = s => PRIV && s ? '*'.repeat(Math.min(8, Math.max(3, Math.round(String(s).length / 2)))) : s;
+const ME = e => PRIV ? '✱' : e;
 function render() {
   const today = todayKey();
   if (gvId && $('goalView').classList.contains('open')) renderGoalView();
@@ -1095,8 +1110,8 @@ function fillTile(t, h, d, today = todayKey()) {
   t.style.setProperty('--c', n >= T ? doneCol(col) : col);
   t.classList.toggle('mono', col === BLACK && n < T);
   t.querySelector('.arc').style.strokeDashoffset = RING_C * (1 - f);
-  t.querySelector('.emo').textContent = h.emoji || '⭐';
-  t.querySelector('.nm').textContent = h.name || '';
+  t.querySelector('.emo').textContent = ME(h.emoji || '⭐');
+  t.querySelector('.nm').textContent = M(h.name || '');
   const meta = t.querySelector('.meta');
   meta.innerHTML = '';
   if (h.sched === 'weekly') {
@@ -1105,6 +1120,7 @@ function fillTile(t, h, d, today = todayKey()) {
   } else if (T > 1) meta.append(el('span', { text: `${n}/${T}` }));
   const s = streak(h, today);
   if (s > 0) meta.append(el('span', { text: `🔥 ${s}` }));
+  if (PRIV) meta.innerHTML = '';
   t.classList.toggle('done', n >= T);
   t.classList.toggle('rest', !isDue(h, d) && n === 0);
   t.classList.toggle('locked', d > today);
@@ -1362,12 +1378,12 @@ function renderTasks() {
   box.innerHTML = '';
   for (const t of list) {
     const tags = [];
-    if (t.time) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
+    if (t.time && !PRIV) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
     if (!t.done && t.date < today) tags.push(el('span', { class: 'tag late', text: 'з ' + shortDate(t.date) }));
     const row = el('div', { class: 'task' + (t.done ? ' done' : ''), 'data-id': t.id },
       el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано' }, el('i', { text: '✓' })),
       el('button', { class: 'body' },
-        el('span', { class: 't', text: t.title }),
+        el('span', { class: 't', text: M(t.title) }),
         tags.length ? el('span', { class: 'tags' }, tags) : null));
     bindGestures(row, {
       tap: () => toggleTask(t.id, row),
@@ -1495,10 +1511,10 @@ function renderLog() {
     if (e.t && dkey(dt) !== viewDay) tm.append(el('small', { text: shortDate(dkey(dt)) }));
     const cls = 'e' + (fresh ? ' new' : '');
     if (e.task) {
-      box.append(el('div', { class: cls, style: '--c:#ffc83d' }, tm, el('span', { class: 'em', text: '✅' }), el('span', { class: 'nm', text: e.task.title })));
+      box.append(el('div', { class: cls, style: '--c:#ffc83d' }, tm, el('span', { class: 'em', text: '✅' }), el('span', { class: 'nm', text: M(e.task.title) })));
     } else {
-      box.append(el('div', { class: cls, style: `--c:${doneCol(e.h.color)}` }, tm, el('span', { class: 'em', text: e.h.emoji || '⭐' }),
-        el('span', { class: 'nm', text: e.h.name }), e.x ? el('span', { class: 'x', text: e.x }) : null));
+      box.append(el('div', { class: cls, style: `--c:${doneCol(e.h.color)}` }, tm, el('span', { class: 'em', text: ME(e.h.emoji || '⭐') }),
+        el('span', { class: 'nm', text: M(e.h.name) }), e.x ? el('span', { class: 'x', text: e.x }) : null));
     }
   }
   logShown = { day: viewDay, keys };
@@ -1979,28 +1995,26 @@ async function splitItem(id, k) {
   haptic(); render();
   toast(`Розділено: ${a} · ${b}`);
 }
-// Предыдущая покупка в списке (по порядку «треба купити»)
-function prevItem(it) {
-  const list = liveItems().filter(x => !!x.done === !!it.done).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
-  const i = list.findIndex(x => x.id === it.id);
-  return i > 0 ? list[i - 1] : null;
+// Покупки из того же списка («треба купити» или «куплено»), по порядку
+function sameListItems(it) {
+  return liveItems().filter(x => !!x.done === !!it.done).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
 }
-// 🔗 Склеить с предыдущей: «Молоко» + «Галичина» → «Молоко галичина»
-async function mergeItem(id) {
-  const it = S.items.get(id);
-  if (!it || it.deleted) return;
-  const p = prevItem(it);
-  if (!p) { toast('Над цим товаром нічого немає'); return; }
-  const name = p.name + ' ' + lowFirst(it.name);
-  const toks = it.name.split(/\s+/).filter(Boolean);
-  if (toks.length === 1) { const w = normW(toks[0]); LEARN.join[w] = 1; delete LEARN.split[w]; }
-  if (p.dict && p.dict === it.dict) learnEx(it, l => {
-    const i = l.findIndex(x => sameName(x, p.name)), j = l.findIndex(x => sameName(x, it.name));
+// 🔗 Склеить две покупки: та, что выше в списке, идёт первой («Молоко» + «Галичина» → «Молоко галичина»)
+async function mergeItems(idA, idB) {
+  const A = S.items.get(idA), B = S.items.get(idB);
+  if (!A || !B || A.deleted || B.deleted || A.id === B.id) return;
+  const list = sameListItems(A);
+  const [up, low] = list.findIndex(x => x.id === A.id) <= list.findIndex(x => x.id === B.id) ? [A, B] : [B, A];
+  const name = up.name + ' ' + lowFirst(low.name);
+  const toks = low.name.split(/\s+/).filter(Boolean);
+  if (toks.length === 1) { const w = normW(toks[0]); if (splitWordOk(w)) { LEARN.join[w] = 1; delete LEARN.split[w]; } }
+  if (up.dict && up.dict === low.dict) learnEx(up, l => {
+    const i = l.findIndex(x => sameName(x, up.name)), j = l.findIndex(x => sameName(x, low.name));
     if (i < 0 || j < 0) return null;
     l[i] = name; l.splice(j, 1); return l;
   });
   else saveLearn();
-  await save([['items', { ...p, name, src: null, emoji: p.emoji || itemEmoji(name) }], ['items', tomb(it.id)]]);
+  await save([['items', { ...up, name, src: null, emoji: up.emoji || itemEmoji(name) }], ['items', tomb(low.id)]]);
   haptic(); render();
   toast(`Склеєно: ${name}`);
 }
@@ -2303,8 +2317,10 @@ function openItem(id) {
   editItemId = id; editItemEmoji = it.emoji || itemEmoji(it.name); itemEmojisAll = false;
   $('isName').value = it.name;
   $('isSplitBox').classList.add('hidden');
-  $('isMerge').disabled = !prevItem(it);
-  $('isMerge').style.opacity = prevItem(it) ? '' : '.4';
+  $('isMergeBox').classList.add('hidden');
+  const others = sameListItems(it).length > 1;
+  $('isMerge').disabled = !others;
+  $('isMerge').style.opacity = others ? '' : '.4';
   renderItemEmojis();
   $('itemSheet').classList.add('open');
 }
@@ -2372,12 +2388,23 @@ $('isSplit').addEventListener('click', () => {
   if (toks.length < 2) { toast('Тут одне слово — нема що розділяти'); return; }
   const go = k => { const id = editItemId; closeItem(); splitItem(id, k); };
   if (toks.length === 2) return go(1);
+  $('isMergeBox').classList.add('hidden');
   const box = $('isSplitWords');
   box.innerHTML = '';
   toks.forEach((t, k) => box.append(el('button', { text: t, onclick: () => { if (k) go(k); } })));
   $('isSplitBox').classList.remove('hidden');
 });
-$('isMerge').addEventListener('click', () => { const id = editItemId; closeItem(); mergeItem(id); });
+$('isMerge').addEventListener('click', () => {
+  const it = S.items.get(editItemId);
+  if (!it) return;
+  const others = sameListItems(it).filter(x => x.id !== it.id);
+  if (!others.length) { toast('Немає з чим склеїти'); return; }
+  $('isSplitBox').classList.add('hidden');
+  const box = $('isMergeList');
+  box.innerHTML = '';
+  for (const x of others) box.append(el('button', { text: (x.emoji ? x.emoji + ' ' : '') + x.name, onclick: () => { const id = editItemId; closeItem(); mergeItems(id, x.id); } }));
+  $('isMergeBox').classList.remove('hidden');
+});
 $('isDelete').addEventListener('click', async () => {
   if (!editItemId) return;
   const id = editItemId;
@@ -2647,6 +2674,16 @@ $('newHabit').addEventListener('click', () => openHabit());
 /* =====================================================================
    Цілі: что хочу достичь + какие привычки и задачи к этому ведут
    ===================================================================== */
+function renderPrivSeg() { for (const b of $('privSeg').children) b.classList.toggle('active', b.dataset.v === (PRIV ? '1' : '0')); }
+$('privSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  PRIV = b.dataset.v === '1';
+  localStorage.setItem(PRIV_KEY, PRIV ? '1' : '0');
+  haptic(); renderPrivSeg(); render();
+  if (typeof gvId !== 'undefined' && gvId) renderGoalView();
+  toast(PRIV ? '✱ Прихований режим увімкнено' : '👁 Звичайний режим');
+});
+renderPrivSeg();
 function renderLayoutSeg() { for (const b of $('layoutSeg').children) b.classList.toggle('active', b.dataset.v === habitLayout()); }
 $('layoutSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2679,8 +2716,8 @@ function renderGoals() {
     if (ts.length) prog.append(el('div', {}, el('b', { text: `${done}/${ts.length}` }), document.createTextNode(' задач')));
     if (hs.length) prog.append(el('div', { text: `${hs.length} ${plural(hs.length, 'звичка', 'звички', 'звичок')}` }));
     const card = el('button', { class: 'gcard', 'data-id': g.id },
-      el('span', { class: 'badge', text: g.emoji || '🎯' }),
-      el('span', { class: 'txt' }, el('b', { text: g.name }), g.desc ? el('small', { text: g.desc }) : null),
+      el('span', { class: 'badge', text: ME(g.emoji || '🎯') }),
+      el('span', { class: 'txt' }, el('b', { text: M(g.name) }), g.desc ? el('small', { text: M(g.desc) }) : null),
       prog);
     card.addEventListener('click', () => openGoalView(g.id));
     box.append(card);
@@ -2762,11 +2799,11 @@ async function unlinkFromGoal(field, id) {
 }
 function goalTaskRow(t) {
   const tags = [];
-  if (t.time) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
+  if (t.time && !PRIV) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
   tags.push(el('span', { class: 'tag', text: t.done && t.doneOn ? '✓ ' + shortDate(t.doneOn) : shortDate(t.date) }));
   const row = el('div', { class: 'task' + (t.done ? ' done' : ''), 'data-id': t.id },
     el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано' }, el('i', { text: '✓' })),
-    el('button', { class: 'body' }, el('span', { class: 't', text: t.title }), el('span', { class: 'tags' }, tags)));
+    el('button', { class: 'body' }, el('span', { class: 't', text: M(t.title) }), el('span', { class: 'tags' }, tags)));
   bindGestures(row, {
     tap: async () => {
       const cur = S.tasks.get(t.id); if (!cur) return;
@@ -2785,8 +2822,8 @@ function renderGoalView() {
   const g = gvId && S.goals.get(gvId);
   if (!g || g.deleted) { if (gvId) closeGoalView(); return; }
   const today = todayKey();
-  $('gvTitle').textContent = (g.emoji || '🎯') + ' ' + g.name;
-  $('gvDesc').textContent = g.desc || '';
+  $('gvTitle').textContent = ME(g.emoji || '🎯') + ' ' + M(g.name);
+  $('gvDesc').textContent = M(g.desc || '');
   // Звички — прогресс за сегодня
   const hs = goalHabits(g), hb = $('gvHabits');
   hb.innerHTML = '';
@@ -2842,8 +2879,8 @@ function openPick(mode) {
   for (const x of list) {
     const row = el('button', { class: 'pick' + (pick.ids.has(x.id) ? ' on' : '') },
       el('span', { class: 'ck', text: '✓' }),
-      x.ic ? el('span', { text: x.ic }) : null,
-      el('span', { class: 'pt' }, el('span', { text: x.title }), el('small', { text: x.sub })));
+      x.ic ? el('span', { text: ME(x.ic) }) : null,
+      el('span', { class: 'pt' }, el('span', { text: M(x.title) }), el('small', { text: x.sub })));
     row.addEventListener('click', () => { const on = !pick.ids.has(x.id); on ? pick.ids.add(x.id) : pick.ids.delete(x.id); row.classList.toggle('on', on); haptic(); });
     box.append(row);
   }
@@ -2990,7 +3027,7 @@ function yearHeat(h, today, card) {
 function habitCard(h, today) {
   const unit = h.sched === 'weekly' ? 'тиж.' : 'дн.';
   const card = el('div', { class: 'hcard', style: `--c:${doneCol(h.color)}` },
-    el('div', { class: 'hd' }, el('span', { class: 'badge', text: h.emoji || '⭐' }), el('b', { text: h.name }),
+    el('div', { class: 'hd' }, el('span', { class: 'badge', text: ME(h.emoji || '⭐') }), el('b', { text: M(h.name) }),
       el('small', { style: 'color:var(--muted);font-size:12px', text: schedText(h) })),
     el('div', { class: 'nums' },
       el('div', {}, el('b', { text: '🔥 ' + streak(h, today) }), el('small', { text: 'серія, ' + unit })),
