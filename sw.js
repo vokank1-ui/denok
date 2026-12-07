@@ -28,6 +28,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const host = new URL(req.url).hostname;
   if (host === 'cdn.jsdelivr.net') return e.respondWith(cacheFirst(req));
+  if (req.url.endsWith('/emoji.woff2')) return e.respondWith(cacheFirst(req));   // шрифт эмодзи большой и не меняется
   if (new URL(req.url).origin !== self.location.origin) return; // GitHub API и прочее — мимо
   e.respondWith(networkFirst(e, req));
 });
