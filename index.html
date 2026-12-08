@@ -416,6 +416,7 @@
         <div class="box">
           <p><b>Звички на «Сьогодні»</b></p>
           <div class="seg" id="layoutSeg"><button data-v="rows">▤ Смужки</button><button data-v="tiles">▦ Квадрати</button></div>
+          <button class="btn-wide" id="archOpen">📦 Архів звичок</button>
         </div>
         <div class="box">
           <p><b>🙈 Прихований режим</b></p>
@@ -522,6 +523,7 @@
       <span id="pwUnit"></span>
     </div>
 
+    <button class="btn-wide hidden" id="hsArchive">📦 В архів</button>
     <button class="btn-wide danger hidden" id="hsDelete">Видалити звичку</button>
   </div></div>
 </div>
@@ -579,6 +581,15 @@
   <div class="sheet-body"><div>
     <div class="picklist" id="pkList"></div>
   </div></div>
+</div>
+<!-- Архів звичок: статистика збережена, можна дістати назад -->
+<div class="sheet" id="archSheet">
+  <div class="sheet-head">
+    <button class="left" id="arClose">Закрити</button>
+    <h3>Архів звичок</h3>
+    <span style="min-width:90px"></span>
+  </div>
+  <div class="sheet-body"><div id="arList"></div></div>
 </div>
 <div class="sheet" id="junkSheet">
   <div class="sheet-head">
@@ -878,8 +889,13 @@ const EMOJIS = [
   // разное
   '⭐', '🔥', '🏆', '⚡', '🍀', '🌈', '🎉', '💎'];
 
-const liveHabits = () => [...S.habits.values()].filter(h => !h.deleted)
+const allHabits = () => [...S.habits.values()].filter(h => !h.deleted)        // вместе с архивом — для статистики прошлых дней
   .sort((a, b) => (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0));
+const liveHabits = () => allHabits().filter(h => !h.archived);
+/* Архив: h.archived — с какого дня привычка в архиве; h.pauses — прошлые периоды в архиве [[с, по], …].
+   Дни в архиве — пауза: не считаются пропуском, не рвут серию и не портят процент. */
+const inArchive = (h, d) => (!!h.archived && d >= h.archived) || (h.pauses || []).some(p => d >= p[0] && d <= p[1]);
+const habitOn = (h, d) => !h.archived || d < h.archived;      // показывать ли привычку в этом дне
 const tgt = h => Math.max(1, Number(h.target) || 1);
 const perWeek = h => Math.min(7, Math.max(1, Number(h.perWeek) || 1));
 const hStart = h => h.start || dkey(new Date(h.created || Date.now()));
@@ -891,6 +907,7 @@ const isDone = (h, d) => cnt(h, d) >= tgt(h);
 // В этот день привычка «по расписанию»? (для «N раз в неделю» — любой день)
 function onSchedule(h, d) {
   if (d < hStart(h)) return false;
+  if (inArchive(h, d) && !isDone(h, d)) return false;
   if (h.sched === 'days') return (h.days || []).includes(wd(d));
   return true;
 }
@@ -904,6 +921,8 @@ function weekCount(h, ws, upto) {
   }
   return n;
 }
+// Неделя, в которой привычка хоть день была в архиве: недобор — не провал
+const weekPaused = (h, ws) => { for (let i = 0; i < 7; i++) if (inArchive(h, addDays(ws, i))) return true; return false; };
 // Нужно ли делать привычку в этот день (для «N раз в неделю» — пока недельная цель не набрана)
 function isDue(h, d) {
   if (!onSchedule(h, d)) return false;
@@ -921,7 +940,7 @@ function streak(h, today = todayKey()) {
     let ws = weekStart(today), s = 0;
     if (weekCount(h, ws) < N) ws = addDays(ws, -7);
     for (let i = 0; i < 600 && ws >= weekStart(start); i++, ws = addDays(ws, -7)) {
-      if (weekCount(h, ws) >= N) s++; else break;
+      if (weekCount(h, ws) >= N) s++; else if (!weekPaused(h, ws)) break;
     }
     return s;
   }
@@ -941,7 +960,7 @@ function bestStreak(h, today = todayKey()) {
     const N = perWeek(h);
     for (let ws = weekStart(start), i = 0; ws <= today && i < 600; ws = addDays(ws, 7), i++) {
       if (weekCount(h, ws) >= N) best = Math.max(best, ++run);
-      else if (ws !== weekStart(today)) run = 0;
+      else if (ws !== weekStart(today) && !weekPaused(h, ws)) run = 0;
     }
     return best;
   }
@@ -967,7 +986,7 @@ function habitPct(h, a, b, today = todayKey()) {
         const d = addDays(ws, i);
         if (d >= a && d <= b && isDone(h, d)) c++;
       }
-      if (ws === curWs && c < N) continue;
+      if (c < N && (ws === curWs || weekPaused(h, ws))) continue;
       tot++; sc += Math.min(c, N) / N;
     }
   } else {
@@ -981,7 +1000,7 @@ function habitPct(h, a, b, today = todayKey()) {
 }
 // Насколько выполнен день по привычкам (0..1), null — в этот день ничего не было
 function dayScore(d) {
-  const due = liveHabits().filter(h => isDue(h, d));
+  const due = allHabits().filter(h => habitOn(h, d) && isDue(h, d));
   if (!due.length) return null;
   return due.reduce((s, h) => s + frac(h, d), 0) / due.length;
 }
@@ -1125,7 +1144,7 @@ function renderWeek() {
 }
 
 function dayProgress(d) {
-  const habits = liveHabits().filter(h => isDue(h, d));
+  const habits = allHabits().filter(h => habitOn(h, d) && isDue(h, d));
   const tasks = tasksOn(d);
   const total = habits.length + tasks.length;
   const sum = habits.reduce((s, h) => s + frac(h, d), 0) + tasks.filter(t => t.done).length;
@@ -1341,7 +1360,7 @@ document.addEventListener('touchmove', e => { if (DRAG) e.preventDefault(); }, {
 
 // Новый порядок привычек: переставляем в полном списке (на экране могут быть не все)
 function moveHabit(id, refId, after) {
-  const all = liveHabits();
+  const all = allHabits();
   const moving = all.find(x => x.id === id);
   if (!moving || id === refId) return;
   const rest = all.filter(x => x.id !== id);
@@ -1383,7 +1402,7 @@ function renderHabitGrid() {
   const today = todayKey();
   // Показываем и дни до старта привычки — чтобы можно было отметить задним числом (старт тогда сдвинется)
   // Выполненные — наверх (внутри групп — свой порядок)
-  const hs = liveHabits().filter(h => h.sched !== 'days' || (h.days || []).includes(wd(viewDay)) || cnt(h, viewDay) > 0)
+  const hs = allHabits().filter(h => habitOn(h, viewDay)).filter(h => h.sched !== 'days' || (h.days || []).includes(wd(viewDay)) || cnt(h, viewDay) > 0)
     .sort((a, b) => isDone(b, viewDay) - isDone(a, viewDay));
   const before = flipRects(grid);
   const shown = new Set();
@@ -2635,6 +2654,8 @@ function openHabit(id = null) {
   $('hsName').value = ed.name || '';
   $('hsEmojiIn').value = '';
   $('hsDelete').classList.toggle('hidden', !h);
+  $('hsArchive').classList.toggle('hidden', !h);
+  $('hsArchive').textContent = h && h.archived ? '📤 Дістати з архіву' : '📦 В архів';
   renderHabitForm();
   $('habitSheet').classList.add('open');
   $('habitSheet').querySelector('.sheet-body').scrollTop = 0;
@@ -2727,6 +2748,50 @@ $('hsDelete').addEventListener('click', async () => {
   render();
   toast('Звичку видалено');
 });
+/* ---------- Архив привычек ---------- */
+async function archiveHabit(id) {
+  const h = S.habits.get(id);
+  if (!h || h.deleted || h.archived) return;
+  await save([['habits', { ...h, archived: todayKey() }]]); prevDayFull = null;   // без салюта: день «закрылся» из-за архива, а не из-за дел
+  haptic(); render();
+  toast('📦 В архіві. Дістати: Цілі → Налаштування розробника → Архів звичок');
+}
+async function unarchiveHabit(id) {
+  const h = S.habits.get(id);
+  if (!h || h.deleted || !h.archived) return;
+  const till = addDays(todayKey(), -1);
+  const pauses = [...(h.pauses || [])];
+  if (h.archived <= till) pauses.push([h.archived, till]);     // сегодня привычка уже снова действует
+  await save([['habits', { ...h, archived: null, pauses }]]);
+  haptic(); render(); renderArchive();
+  toast('Звичка знову на «Сьогодні»');
+}
+function renderArchive() {
+  const list = allHabits().filter(h => h.archived).sort((a, b) => a.archived < b.archived ? 1 : -1);
+  $('archOpen').textContent = '📦 Архів звичок' + (list.length ? ` (${list.length})` : '');
+  const box = $('arList');
+  box.innerHTML = '';
+  if (!$('archSheet').classList.contains('open')) return;
+  if (!list.length) { box.append(el('div', { class: 'gv-empty', text: 'Архів порожній. Щоб додати звичку: два натискання на неї → «📦 В архів».' })); return; }
+  const today = todayKey();
+  statsYear = statsYear || Number(today.slice(0, 4));
+  for (const h of list) {
+    const card = habitCard(h, today);
+    card.append(el('p', { class: 'small', style: 'color:var(--muted);margin:10px 0 0', text: 'В архіві з ' + shortDate(h.archived) }),
+      el('button', { class: 'btn-wide accent', text: '📤 Дістати з архіву', onclick: () => unarchiveHabit(h.id) }));
+    box.append(card);
+  }
+}
+const closeArchive = () => { $('archSheet').classList.remove('open'); hideTip(); };
+$('archOpen').addEventListener('click', () => { $('archSheet').classList.add('open'); renderArchive(); $('archSheet').querySelector('.sheet-body').scrollTop = 0; });
+$('arClose').addEventListener('click', closeArchive);
+$('hsArchive').addEventListener('click', async () => {
+  const h = S.habits.get(editHabitId);
+  if (!h) return;
+  closeHabit();
+  await (h.archived ? unarchiveHabit(h.id) : archiveHabit(h.id));
+  if (gvId) renderGoalView();
+});
 $('newHabit').addEventListener('click', () => openHabit());
 
 /* =====================================================================
@@ -2761,7 +2826,7 @@ const GOAL_EMOJIS = [
   '🚗', '🏍️', '🚲', '✈️', '🧳', '🌍', '🏖️', '🏕️', '🗽', '🗼', '🎨', '🎸', '🎹', '🥁', '🎤', '🎧', '📷', '🎬', '🎮', '🖌️'];
 const liveGoals = () => [...S.goals.values()].filter(g => !g.deleted).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
 const goalTasks = g => (g.taskIds || []).map(id => S.tasks.get(id)).filter(t => t && !t.deleted);
-const goalHabits = g => (g.habitIds || []).map(id => S.habits.get(id)).filter(h => h && !h.deleted);
+const goalHabits = g => (g.habitIds || []).map(id => S.habits.get(id)).filter(h => h && !h.deleted && !h.archived);
 
 function renderGoals() {
   const box = $('glist');
@@ -2781,6 +2846,7 @@ function renderGoals() {
     box.append(card);
   }
   renderBackupInfo();
+  renderArchive();
   $('ver').textContent = `Day 1 · ${VERSION}`;
 }
 function plural(n, one, few, many) {
@@ -2981,7 +3047,7 @@ function renderStats() {
   const box = $('vStats');
   box.innerHTML = '';
   const today = todayKey();
-  const hs = liveHabits();
+  const hs = liveHabits(), all = allHabits();
   const wsT = weekStart(today), msT = monthStart(today);
 
   // Плашки: сегодня / неделя / месяц (по привычкам)
@@ -2990,8 +3056,8 @@ function renderStats() {
   box.append(el('h2', { class: 'sec', style: 'margin-top:8px', text: 'Звички' }));
   box.append(el('div', { class: 'tiles3' },
     stat(pctText(dayScore(today)), 'сьогодні'),
-    stat(pctText(avg(hs.map(h => habitPct(h, wsT, today)))), 'тиждень'),
-    stat(pctText(avg(hs.map(h => habitPct(h, msT, today)))), 'місяць')));
+    stat(pctText(avg(all.map(h => habitPct(h, wsT, today)))), 'тиждень'),
+    stat(pctText(avg(all.map(h => habitPct(h, msT, today)))), 'місяць')));
   box.append(el('h2', { class: 'sec', text: 'Виконані задачі' }));
   box.append(el('div', { class: 'tiles3' },
     stat(tasksDoneIn(today, today), 'сьогодні'),
@@ -3000,7 +3066,7 @@ function renderStats() {
 
   if (!hs.length) {
     box.append(el('button', { class: 'btn-wide accent', style: 'margin-top:18px', text: '＋ Нова звичка', onclick: () => openHabit() }));
-    return;
+    if (!all.length) return;
   }
 
   // Столбики: последние 14 дней, % привычек
@@ -3021,6 +3087,7 @@ function renderStats() {
   chart.append(bars, labels);
   box.append(chart);
 
+  if (!hs.length) return;
   // Карточка на каждую привычку + переключатель «4 місяці / Рік»
   box.append(el('h2', { class: 'sec', text: 'Звички' }));
   const thisYear = Number(today.slice(0, 4));
@@ -3052,7 +3119,7 @@ function setStatsRange(r) {
 
 // Одна клеточка тепловой карты
 function heatCell(h, d, today, card, pos) {
-  const on = h.sched === 'weekly' ? d >= hStart(h) : onSchedule(h, d);
+  const on = onSchedule(h, d);
   const f = frac(h, d);
   const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: pos });
   if (f > 0) cell.style.background = `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
@@ -3525,6 +3592,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if ($('habitSheet').classList.contains('open')) closeHabit();
   else if ($('taskSheet').classList.contains('open')) closeTask();
+  else if ($('archSheet').classList.contains('open')) closeArchive();
 });
 
 (async function start() {
