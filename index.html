@@ -59,7 +59,7 @@
   h2.sec .n { color: var(--muted); font-weight: 500; font-size: 15px; }
 
   /* ---------- Неделя ---------- */
-  .week { display: flex; align-items: stretch; gap: 4px; margin-top: 4px; }
+  .week { display: flex; align-items: stretch; gap: 4px; margin-top: 4px; touch-action: pan-y; overflow: hidden; }   /* вбок — листаем сами, вверх-вниз — прокрутка */
   .week .arrow { width: 26px; color: var(--muted); font-size: 20px; flex-shrink: 0; }
   .week .days { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
   .day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 8px; border-radius: 14px; background: var(--panel); transition: background .2s, transform .15s; }
@@ -1081,13 +1081,54 @@ $('backToday').addEventListener('click', () => goDay(todayKey()));
 $('ttl').addEventListener('click', () => { if (tab === 'today' && viewDay !== todayKey()) goDay(todayKey()); });
 $('weekPrev').addEventListener('click', () => goDay(addDays(viewDay, -7)));
 $('weekNext').addEventListener('click', () => goDay(addDays(viewDay, 7)));
-// Свайп по полоске недели
-let wsx = 0, wsy = 0;
-$('weekWrap').addEventListener('touchstart', e => { wsx = e.touches[0].clientX; wsy = e.touches[0].clientY; }, { passive: true });
-$('weekWrap').addEventListener('touchend', e => {
-  const dx = e.changedTouches[0].clientX - wsx, dy = e.changedTouches[0].clientY - wsy;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) goDay(addDays(viewDay, dx < 0 ? 7 : -7));
-}, { passive: true });
+// Свайп по полоске недели: дни едут за пальцем; отпустил дальше порога — листается неделя.
+// Влево — следующая неделя, вправо — предыдущая. Работает и пальцем, и мышью.
+let wsw = null, weekSwiped = 0;
+function weekSlide(dir) {                       // dir: +1 — следующая неделя, −1 — предыдущая
+  const box = $('week'), w = box.offsetWidth || 300;
+  box.style.transition = 'transform .16s ease-in, opacity .16s';
+  box.style.transform = `translateX(${-dir * w}px)`; box.style.opacity = '0';
+  setTimeout(() => {
+    goDay(addDays(viewDay, 7 * dir));
+    box.style.transition = 'none';
+    box.style.transform = `translateX(${dir * w * 0.6}px)`;
+    void box.offsetWidth;
+    box.style.transition = 'transform .22s cubic-bezier(.2,.9,.25,1), opacity .22s';
+    box.style.transform = ''; box.style.opacity = '';
+  }, 160);
+}
+$('weekWrap').addEventListener('pointerdown', e => {
+  if (e.button > 0 || e.target.closest('.arrow')) return;
+  wsw = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, lock: null };
+});
+$('weekWrap').addEventListener('pointermove', e => {
+  if (!wsw || e.pointerId !== wsw.id) return;
+  const dx = e.clientX - wsw.x, dy = e.clientY - wsw.y;
+  if (!wsw.lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+    wsw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (wsw.lock === 'x') try { $('weekWrap').setPointerCapture(e.pointerId); } catch {}
+  }
+  if (wsw.lock !== 'x') return;
+  wsw.dx = dx;
+  const box = $('week');
+  box.style.transition = 'none';
+  box.style.transform = `translateX(${dx}px)`;
+  box.style.opacity = String(Math.max(.35, 1 - Math.abs(dx) / 400));
+});
+function weekSwipeEnd(e) {
+  if (!wsw || e.pointerId !== wsw.id) return;
+  const s = wsw; wsw = null;
+  if (s.lock !== 'x') return;
+  weekSwiped = Date.now();                       // нажатие на день сразу после свайпа не считаем выбором дня
+  const fast = Math.abs(s.dx) / Math.max(1, Date.now() - s.t) > 0.45;
+  if (e.type !== 'pointercancel' && (Math.abs(s.dx) > 45 || (fast && Math.abs(s.dx) > 20))) { haptic(); weekSlide(s.dx < 0 ? 1 : -1); return; }
+  const box = $('week');
+  box.style.transition = 'transform .2s ease, opacity .2s';
+  box.style.transform = ''; box.style.opacity = '';
+}
+$('weekWrap').addEventListener('pointerup', weekSwipeEnd);
+$('weekWrap').addEventListener('pointercancel', weekSwipeEnd);
+$('weekWrap').addEventListener('click', e => { if (Date.now() - weekSwiped < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 /* ---------- Прихований режим: назви й значки звичок, задач і цілей — зірочками ---------- */
 // Только на этом устройстве. Покупки и сама статистика (что и когда выполнено) не прячутся.
