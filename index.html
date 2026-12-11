@@ -156,12 +156,12 @@
   .task.done .t { color: var(--muted); background-size: 100% 2px; }
   .task .tags { display: flex; gap: 6px; flex-wrap: wrap; }
   .subs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-  .sub { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--panel); }
-  .sub .ck { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; color: transparent; }
-  .sub.on .ck { background: var(--accent); border-color: var(--accent); color: #111; }
-  .sub .st { flex: 1; min-width: 0; word-break: break-word; }
-  .sub.on .st { text-decoration: line-through; color: var(--muted); }
-  .sub .x { color: var(--muted); font-size: 20px; padding: 0 4px; }
+  .subt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--panel); }
+  .subt .ck { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; color: transparent; }
+  .subt.on .ck { background: var(--accent); border-color: var(--accent); color: #111; }
+  .subt .st { flex: 1; min-width: 0; word-break: break-word; }
+  .subt.on .st { text-decoration: line-through; color: var(--muted); }
+  .subt .x { color: var(--muted); font-size: 20px; padding: 0 4px; }
   .rep-hint { color: var(--muted); font-size: 13px; margin: 8px 2px 0; }
   .amt-big { text-align: center; font-size: 34px; font-weight: 800; margin: 18px 0 4px; }
   .amt-big small { font-size: 18px; color: var(--muted); font-weight: 600; }
@@ -360,7 +360,7 @@
 
 <div class="app">
   <header class="top">
-    <div class="ttl" id="ttl"><h1 id="title">Сьогодні</h1><div class="sub" id="subtitle"></div></div>
+    <div class="ttl" id="ttl"><h1 id="title"></h1><div class="sub" id="subtitle"></div></div>
     <button class="pill hidden" id="backToday">Сьогодні</button>
     <button class="sync-ind hidden" id="syncInd" aria-label="Синхронізація"><span>✓</span></button>
   </header>
@@ -1232,11 +1232,10 @@ function render() {
   if (gvId && $('goalView').classList.contains('open')) renderGoalView();
   if (tab === 'today') {
     const off = Math.round((parseKey(viewDay) - parseKey(today)) / 864e5);
-    $('title').textContent = off === 0 ? 'Сьогодні' : off === -1 ? 'Вчора' : off === 1 ? 'Завтра'
-      : longDate(viewDay).split(',')[0].replace(/^./, c => c.toUpperCase());
-    $('subtitle').textContent = longDate(viewDay);
+    $('title').textContent = '';                  // на «Сьогодні» заголовка й дати немає — день видно на стрічці
+    $('subtitle').textContent = '';
     $('backToday').classList.toggle('hidden', off === 0);
-    $('ttl').classList.toggle('clickable', off !== 0);
+    $('ttl').classList.remove('clickable');
     renderToday();
   } else {
     $('backToday').classList.add('hidden');
@@ -1865,7 +1864,7 @@ function renderSubs() {
   const t = S.tasks.get(editTaskId), box = $('tsSubs');
   box.innerHTML = '';
   for (const x of (t && t.subs) || []) {
-    box.append(el('div', { class: 'sub' + (x.d ? ' on' : '') },
+    box.append(el('div', { class: 'subt' + (x.d ? ' on' : '') },
       el('button', { class: 'ck', text: '✓', 'aria-label': 'Виконано', onclick: () => subsChange(l => l.map(y => y.id === x.id ? { ...y, d: !y.d } : y)) }),
       el('span', { class: 'st', text: x.t }),
       el('button', { class: 'x', text: '×', 'aria-label': 'Прибрати', onclick: () => subsChange(l => l.filter(y => y.id !== x.id)) })));
