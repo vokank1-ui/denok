@@ -61,7 +61,9 @@
   /* ---------- Неделя ---------- */
   .week { display: flex; align-items: stretch; gap: 4px; margin-top: 4px; touch-action: pan-y; overflow: hidden; }   /* вбок — листаем сами, вверх-вниз — прокрутка */
   .week .arrow { width: 26px; color: var(--muted); font-size: 20px; flex-shrink: 0; }
-  .week .days { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .week .days { flex: 1; min-width: 0; overflow: hidden; }
+  .week .track { display: flex; gap: 4px; will-change: transform; }
+  .week .track .day { flex: 0 0 auto; }
   .day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 8px; border-radius: 14px; background: var(--panel); transition: background .2s, transform .15s; }
   .day:active { transform: scale(.94); }
   .day .wd { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
@@ -153,6 +155,19 @@
     background: linear-gradient(var(--muted), var(--muted)) no-repeat 0 55% / 0% 2px; transition: background-size .3s ease, color .3s; }
   .task.done .t { color: var(--muted); background-size: 100% 2px; }
   .task .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .subs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .sub { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--panel); }
+  .sub .ck { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 14px; color: transparent; }
+  .sub.on .ck { background: var(--accent); border-color: var(--accent); color: #111; }
+  .sub .st { flex: 1; min-width: 0; word-break: break-word; }
+  .sub.on .st { text-decoration: line-through; color: var(--muted); }
+  .sub .x { color: var(--muted); font-size: 20px; padding: 0 4px; }
+  .rep-hint { color: var(--muted); font-size: 13px; margin: 8px 2px 0; }
+  .amt-big { text-align: center; font-size: 34px; font-weight: 800; margin: 18px 0 4px; }
+  .amt-big small { font-size: 18px; color: var(--muted); font-weight: 600; }
+  .amt-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .amt-btns button { height: 56px; border-radius: 16px; background: var(--panel); font-size: 18px; font-weight: 700; }
+  .amt-btns button.plus { background: var(--panel2); color: var(--accent); }
   .tag { font-size: 12px; color: var(--muted); background: var(--panel2); border-radius: 6px; padding: 1px 7px; }
   .tag.late { color: #ffb38a; }
   .addrow { display: flex; gap: 8px; margin-top: 8px; }
@@ -505,8 +520,21 @@
     <label class="field">Колір</label>
     <div class="colors" id="hsColors"></div>
 
-    <label class="field">Скільки разів за день</label>
-    <div class="stepper">
+    <label class="field">Як рахувати</label>
+    <div class="seg">
+      <button id="hkTimes">✓ Рази</button>
+      <button id="hkAmount">📏 Кількість</button>
+    </div>
+    <div id="hsAmount" class="hidden">
+      <div class="row" style="margin-top:10px">
+        <div style="flex:1"><label class="field" for="haGoal">Ціль на день</label><input class="text" id="haGoal" inputmode="decimal" placeholder="2" autocomplete="off"></div>
+        <div style="flex:1"><label class="field" for="haUnit">Одиниця</label><input class="text" id="haUnit" maxlength="12" placeholder="л, кроків, хв" autocomplete="off"></div>
+      </div>
+      <label class="field" for="haStep">Скільки додає одне натискання «＋»</label>
+      <input class="text" id="haStep" inputmode="decimal" placeholder="0.25" autocomplete="off">
+    </div>
+    <label class="field" id="hsTimesLbl">Скільки разів за день</label>
+    <div class="stepper" id="hsTimesBox">
       <button id="tgMinus" aria-label="Менше">−</button><b id="tgVal">1</b><button id="tgPlus" aria-label="Більше">＋</button>
       <span id="tgUnit"></span>
     </div>
@@ -582,6 +610,28 @@
     <div class="picklist" id="pkList"></div>
   </div></div>
 </div>
+<!-- Кількісна звичка: додати скільки зроблено -->
+<div class="sheet" id="amtSheet">
+  <div class="sheet-head">
+    <button class="left" id="amClose">Готово</button>
+    <h3 id="amTitle"></h3>
+    <span style="min-width:90px"></span>
+  </div>
+  <div class="sheet-body"><div>
+    <p class="small" id="amDay" style="text-align:center;color:var(--muted);margin:6px 0 0"></p>
+    <div class="amt-big" id="amVal"></div>
+    <div class="amt-btns" id="amBtns"></div>
+    <label class="field" for="amIn">Своя кількість</label>
+    <div class="row">
+      <input class="text" id="amIn" inputmode="decimal" autocomplete="off" placeholder="Скільки додати" enterkeyhint="done">
+      <button class="pill" id="amAdd" style="flex:0 0 auto;height:50px;padding:0 16px">Додати</button>
+    </div>
+    <div class="row">
+      <button class="btn-wide" id="amSet" style="margin-top:12px">Замінити на це</button>
+      <button class="btn-wide danger" id="amReset" style="margin-top:12px">Скинути</button>
+    </div>
+  </div></div>
+</div>
 <!-- Архів звичок: статистика збережена, можна дістати назад -->
 <div class="sheet" id="archSheet">
   <div class="sheet-head">
@@ -649,6 +699,26 @@
     <div class="row" style="align-items:center">
       <input class="text" type="time" id="tsTime">
       <button class="pill" id="tsNoTime" style="flex:0 0 auto;height:50px;color:var(--muted)">Без часу</button>
+    </div>
+
+    <label class="field">Повторювати</label>
+    <div class="chips" id="tsRep">
+      <button data-k="">Ні</button><button data-k="daily">Щодня</button><button data-k="days">Дні тижня</button><button data-k="month">Щомісяця</button><button data-k="every">Кожні N днів</button>
+    </div>
+    <div class="chips hidden" id="tsRepDays" style="margin-top:10px"></div>
+    <div class="stepper hidden" id="tsRepMonth" style="margin-top:10px">
+      <button id="rmMinus" aria-label="Менше">−</button><b id="rmVal">1</b><button id="rmPlus" aria-label="Більше">＋</button><span>числа кожного місяця</span>
+    </div>
+    <div class="stepper hidden" id="tsRepEvery" style="margin-top:10px">
+      <span>кожні</span><button id="reMinus" aria-label="Менше">−</button><b id="reVal">2</b><button id="rePlus" aria-label="Більше">＋</button><span id="reUnit">дні</span>
+    </div>
+    <p class="rep-hint" id="tsRepHint"></p>
+
+    <label class="field">Підзадачі</label>
+    <div class="subs" id="tsSubs"></div>
+    <div class="row">
+      <input class="text" id="tsSubIn" maxlength="200" autocomplete="off" placeholder="Додати пункт…" enterkeyhint="done">
+      <button class="pill" id="tsSubAdd" style="flex:0 0 auto;height:50px;min-width:50px;font-size:22px">＋</button>
     </div>
     <button class="btn-wide danger" id="tsDelete">Видалити задачу</button>
   </div></div>
@@ -896,7 +966,12 @@ const liveHabits = () => allHabits().filter(h => !h.archived);
    Дни в архиве — пауза: не считаются пропуском, не рвут серию и не портят процент. */
 const inArchive = (h, d) => (!!h.archived && d >= h.archived) || (h.pauses || []).some(p => d >= p[0] && d <= p[1]);
 const habitOn = (h, d) => !h.archived || d < h.archived;      // показывать ли привычку в этом дне
-const tgt = h => Math.max(1, Number(h.target) || 1);
+// Кількісна звичка (h.kind = 'amount'): ціль — будь-яке число (2 л, 10000 кроків), відмітка n — скільки зроблено
+const isAmt = h => h && h.kind === 'amount';
+const tgt = h => isAmt(h) ? Math.max(0.01, Number(h.target) || 1) : Math.max(1, Number(h.target) || 1);
+const fmtN = x => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
+const parseN = v => { const x = parseFloat(String(v).replace(',', '.').replace(/[^\d.]/g, '')); return isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : null; };
+const amtText = (h, n) => `${fmtN(n)}/${fmtN(tgt(h))}${h.unit ? ' ' + h.unit : ''}`;
 const perWeek = h => Math.min(7, Math.max(1, Number(h.perWeek) || 1));
 const hStart = h => h.start || dkey(new Date(h.created || Date.now()));
 const mkey = (hid, d) => hid + '|' + d;
@@ -1023,7 +1098,8 @@ async function setCount(h, d, n) {
   const old = S.marks.get(mkey(h.id, d));
   const oldN = old && !old.deleted ? (Number(old.n) || 0) : 0;
   let times = old && Array.isArray(old.times) ? old.times.slice(0, oldN) : [];
-  if (n > oldN) { const now = Date.now(); for (let i = oldN; i < n; i++) times.push(now); }
+  if (isAmt(h)) times = n > 0 ? [Date.now()] : [];        // кількість: просто час останньої зміни
+  else if (n > oldN) { const now = Date.now(); for (let i = oldN; i < n; i++) times.push(now); }
   else times = times.slice(0, n);
   const list = [['marks', { id: mkey(h.id, d), h: h.id, d, n, times }]];
   if (d < hStart(h)) list.push(['habits', { ...h, start: d }]);   // отметили день раньше старта — старт сдвигаем
@@ -1063,6 +1139,7 @@ let lastToday = todayKey();
 
 function setTab(t) {
   tab = t;
+  weekFrom = null;
   for (const [id, v] of [['tabToday', 'today'], ['tabGoals', 'goals'], ['tabShop', 'shop'], ['tabStats', 'stats']]) $(id).classList.toggle('active', v === t);
   $('vShop').classList.toggle('hidden', t !== 'shop');
   $('vToday').classList.toggle('hidden', t !== 'today');
@@ -1076,59 +1153,73 @@ $('tabGoals').addEventListener('click', () => setTab('goals'));
 $('tabShop').addEventListener('click', () => setTab('shop'));
 $('tabStats').addEventListener('click', () => setTab('stats'));
 
-function goDay(d) { viewDay = d; render(); }
+// weekFrom — с какого дня сейчас начинается лента дней (после прокрутки пальцем может быть любой день).
+// null — обычная неделя с понедельника. Сбрасывается при уходе с вкладки и при перезапуске.
+let weekFrom = null;
+const stripFrom = () => weekFrom || weekStart(viewDay);
+function goDay(d, keepStrip = false) {
+  viewDay = d;
+  if (!keepStrip) weekFrom = null;
+  else if (weekFrom && (d < weekFrom || d > addDays(weekFrom, 6))) weekFrom = null;
+  render();
+}
 $('backToday').addEventListener('click', () => goDay(todayKey()));
 $('ttl').addEventListener('click', () => { if (tab === 'today' && viewDay !== todayKey()) goDay(todayKey()); });
-$('weekPrev').addEventListener('click', () => goDay(addDays(viewDay, -7)));
-$('weekNext').addEventListener('click', () => goDay(addDays(viewDay, 7)));
-// Свайп по полоске недели: дни едут за пальцем; отпустил дальше порога — листается неделя.
-// Влево — следующая неделя, вправо — предыдущая. Работает и пальцем, и мышью.
-let wsw = null, weekSwiped = 0;
-function weekSlide(dir) {                       // dir: +1 — следующая неделя, −1 — предыдущая
-  const box = $('week'), w = box.offsetWidth || 300;
-  box.style.transition = 'transform .16s ease-in, opacity .16s';
-  box.style.transform = `translateX(${-dir * w}px)`; box.style.opacity = '0';
-  setTimeout(() => {
-    goDay(addDays(viewDay, 7 * dir));
-    box.style.transition = 'none';
-    box.style.transform = `translateX(${dir * w * 0.6}px)`;
-    void box.offsetWidth;
-    box.style.transition = 'transform .22s cubic-bezier(.2,.9,.25,1), opacity .22s';
-    box.style.transform = ''; box.style.opacity = '';
-  }, 160);
-}
+// Стрелки — на 7 дней, лента остаётся с того же дня недели
+const weekArrow = n => { const f = addDays(stripFrom(), n); viewDay = addDays(viewDay, n); weekFrom = f === weekStart(viewDay) ? null : f; render(); };
+$('weekPrev').addEventListener('click', () => weekArrow(-7));
+$('weekNext').addEventListener('click', () => weekArrow(7));
+// Лента дней: ведёшь пальцем — дни едут за ним, отпустил — останавливается ровно на дне.
+// Влево — к будущим дням, вправо — к прошлым. Выбранный день при этом не меняется.
+const STRIP_PAD = 14;                           // сколько дней дорисовано с каждой стороны
+let wsw = null, weekSwiped = 0, stripStep = 0;
+function stripBase() { return -STRIP_PAD * stripStep; }
 $('weekWrap').addEventListener('pointerdown', e => {
   if (e.button > 0 || e.target.closest('.arrow')) return;
-  wsw = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, lock: null };
+  const tr = $('week').querySelector('.track');
+  if (tr) tr.style.transition = 'none';
+  wsw = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, lock: null, pts: [[Date.now(), e.clientX]] };
 });
 $('weekWrap').addEventListener('pointermove', e => {
   if (!wsw || e.pointerId !== wsw.id) return;
   const dx = e.clientX - wsw.x, dy = e.clientY - wsw.y;
-  if (!wsw.lock && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+  if (!wsw.lock && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
     wsw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
     if (wsw.lock === 'x') try { $('weekWrap').setPointerCapture(e.pointerId); } catch {}
   }
   if (wsw.lock !== 'x') return;
   wsw.dx = dx;
-  const box = $('week');
-  box.style.transition = 'none';
-  box.style.transform = `translateX(${dx}px)`;
-  box.style.opacity = String(Math.max(.35, 1 - Math.abs(dx) / 400));
+  wsw.pts.push([Date.now(), e.clientX]); if (wsw.pts.length > 6) wsw.pts.shift();
+  const lim = STRIP_PAD * stripStep;
+  const tr = $('week').querySelector('.track');
+  tr.style.transform = `translateX(${stripBase() + Math.max(-lim, Math.min(lim, dx))}px)`;
 });
 function weekSwipeEnd(e) {
   if (!wsw || e.pointerId !== wsw.id) return;
   const s = wsw; wsw = null;
   if (s.lock !== 'x') return;
-  weekSwiped = Date.now();                       // нажатие на день сразу после свайпа не считаем выбором дня
-  const fast = Math.abs(s.dx) / Math.max(1, Date.now() - s.t) > 0.45;
-  if (e.type !== 'pointercancel' && (Math.abs(s.dx) > 45 || (fast && Math.abs(s.dx) > 20))) { haptic(); weekSlide(s.dx < 0 ? 1 : -1); return; }
-  const box = $('week');
-  box.style.transition = 'transform .2s ease, opacity .2s';
-  box.style.transform = ''; box.style.opacity = '';
+  weekSwiped = Date.now();                       // нажатие сразу после прокрутки не выбирает день
+  const tr = $('week').querySelector('.track');
+  // Инерция: быстрый взмах прокручивает дальше, чем прошёл палец
+  const now = Date.now(), recent = s.pts.filter(p => now - p[0] < 120);
+  const p0 = recent[0] || s.pts[s.pts.length - 1], p1 = s.pts[s.pts.length - 1];
+  const v = (p1[1] - p0[1]) / Math.max(16, p1[0] - p0[0]);           // пикселей в миллисекунду
+  const proj = s.dx + (e.type !== 'pointercancel' && Math.abs(v) > 0.5 ? v * 160 : 0);   // медленно ведёшь — ровно сколько провёл
+  const shift = Math.max(-STRIP_PAD, Math.min(STRIP_PAD, Math.round(-proj / stripStep)));
+  tr.style.transition = 'transform .28s cubic-bezier(.2,.9,.25,1)';
+  tr.style.transform = `translateX(${stripBase() - shift * stripStep}px)`;
+  if (!shift) return;
+  haptic();
+  setTimeout(() => {
+    const f = addDays(stripFrom(), shift);
+    weekFrom = f === weekStart(viewDay) ? null : f;
+    renderWeek();
+  }, 290);
 }
 $('weekWrap').addEventListener('pointerup', weekSwipeEnd);
 $('weekWrap').addEventListener('pointercancel', weekSwipeEnd);
 $('weekWrap').addEventListener('click', e => { if (Date.now() - weekSwiped < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+window.addEventListener('resize', () => { if (tab === 'today') renderWeek(); });
 
 /* ---------- Прихований режим: назви й значки звичок, задач і цілей — зірочками ---------- */
 // Только на этом устройстве. Покупки и сама статистика (что и когда выполнено) не прячутся.
@@ -1167,21 +1258,25 @@ let prevDayFull = null;              // для салюта, когда день
 
 function renderWeek() {
   const today = todayKey();
-  const ws = weekStart(viewDay);
+  const from = stripFrom();
   const box = $('week');
-  box.innerHTML = '';
-  for (let i = 0; i < 7; i++) {
-    const d = addDays(ws, i);
+  const W = box.clientWidth || (box.parentNode.clientWidth - 60) || 300;
+  const dw = (W - 6 * 4) / 7;                    // ширина дня: ровно 7 в окне
+  stripStep = dw + 4;
+  const tr = el('div', { class: 'track', style: `transform:translateX(${stripBase()}px)` });
+  for (let i = -STRIP_PAD; i < 7 + STRIP_PAD; i++) {
+    const d = addDays(from, i);
     const sc = d <= today ? dayScore(d) : null;
-    const b = el('button', {
+    tr.append(el('button', {
       class: 'day' + (d === today ? ' today' : '') + (d === viewDay ? ' sel' : '') + (d > today ? ' future' : ''),
-      onclick: () => goDay(d),
+      style: `width:${dw}px`,
+      onclick: () => goDay(d, true),
     },
-      el('span', { class: 'wd', text: WD[i] }),
+      el('span', { class: 'wd', text: WD[wd(d)] }),
       el('span', { class: 'dn', text: Number(d.slice(8)) }),
-      el('span', { class: 'bar' }, el('i', { style: `width:${Math.round((sc || 0) * 100)}%` })));
-    box.append(b);
+      el('span', { class: 'bar' }, el('i', { style: `width:${Math.round((sc || 0) * 100)}%` }))));
   }
+  box.replaceChildren(tr);
 }
 
 function dayProgress(d) {
@@ -1235,7 +1330,8 @@ function fillTile(t, h, d, today = todayKey()) {
   if (h.sched === 'weekly') {
     const ws = weekStart(d);
     meta.append(el('span', { text: `${weekCount(h, ws, minKey(addDays(ws, 6), today))}/${perWeek(h)} 🗓️` }));
-  } else if (T > 1) meta.append(el('span', { text: `${n}/${T}` }));
+  } else if (isAmt(h)) meta.append(el('span', { text: amtText(h, n) }));
+  else if (T > 1) meta.append(el('span', { text: `${n}/${T}` }));
   const s = streak(h, today);
   if (s > 0) meta.append(el('span', { text: `🔥 ${s}` }));
   if (PRIV) meta.innerHTML = '';
@@ -1250,6 +1346,7 @@ function bindTile(t, h) {
     tap: () => {
       const cur = S.habits.get(h.id);
       if (!cur || cur.deleted || viewDay > todayKey()) return;
+      if (isAmt(cur)) { haptic(); openAmount(cur.id, viewDay); return; }
       const n = cnt(cur, viewDay), T = tgt(cur);
       haptic();
       // Откат: нажатие на выполненную (3/3) убирает по одному — 2/3, 1/3, 0/3; дальше снова вперёд
@@ -1498,6 +1595,7 @@ function renderTasks() {
     const tags = [];
     if (t.time && !PRIV) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
     if (!t.done && t.date < today) tags.push(el('span', { class: 'tag late', text: 'з ' + shortDate(t.date) }));
+    taskExtraTags(t, tags);
     const row = el('div', { class: 'task' + (t.done ? ' done' : ''), 'data-id': t.id },
       el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано' }, el('i', { text: '✓' })),
       el('button', { class: 'body' },
@@ -1520,6 +1618,59 @@ function renderTasks() {
 }
 
 let taskRerender = null;
+/* ---------- Повторювані задачі ----------
+   t.rep = { k: 'daily' | 'days' | 'month' | 'every', days: [0..6], md: число місяця, n: кожні N днів }.
+   Виконав — з’являється наступна така сама задача на наступну дату (з чистими підзадачами).
+   Зняв позначку — та наступна прибирається, якщо її ще не виконали. */
+function nextRepDate(rep, after) {
+  if (!rep) return null;
+  if (rep.k === 'daily') return addDays(after, 1);
+  if (rep.k === 'every') return addDays(after, Math.max(2, Number(rep.n) || 2));
+  if (rep.k === 'days') {
+    const ds = rep.days && rep.days.length ? rep.days : [0, 1, 2, 3, 4, 5, 6];
+    for (let i = 1; i <= 7; i++) { const d = addDays(after, i); if (ds.includes(wd(d))) return d; }
+  }
+  if (rep.k === 'month') {
+    const md = Math.min(31, Math.max(1, Number(rep.md) || 1));
+    const a = parseKey(after);
+    for (let k = 0; k < 3; k++) {
+      const y = a.getFullYear(), m = a.getMonth() + k;
+      const len = new Date(y, m + 1, 0).getDate();
+      const d = dkey(new Date(y, m, Math.min(md, len)));
+      if (d > after) return d;
+    }
+  }
+  return addDays(after, 1);
+}
+function repText(rep) {
+  if (!rep) return '';
+  if (rep.k === 'daily') return 'щодня';
+  if (rep.k === 'every') { const n = Number(rep.n) || 2; return `кожні ${n} ${plural(n, 'день', 'дні', 'днів')}`; }
+  if (rep.k === 'month') return `щомісяця ${Number(rep.md) || 1}-го`;
+  if (rep.k === 'days') { const ds = rep.days || []; return ds.join(',') === '0,1,2,3,4' ? 'по буднях' : ds.join(',') === '5,6' ? 'по вихідних' : ds.map(i => WD[i]).join(', '); }
+  return '';
+}
+// Записи для «виконано / не виконано» (з наступною повторюваною задачею)
+function taskDoneRows(t, done, day) {
+  const rows = [['tasks', { ...t, done, doneOn: done ? day : null, doneAt: done ? Date.now() : null }]];
+  if (done && t.rep) {
+    const nx = t.nextId && S.tasks.get(t.nextId);
+    if (!nx || nx.deleted) {
+      const id = newId();
+      const date = nextRepDate(t.rep, maxKey(t.date, day));
+      rows.push(['tasks', { id, created: Date.now(), title: t.title, date, time: t.time || '', done: false, doneOn: null, rep: t.rep,
+        subs: (t.subs || []).map(x => ({ id: newId(), t: x.t, d: false })) }]);
+      rows[0][1].nextId = id;
+      for (const g of S.goals.values()) if (!g.deleted && (g.taskIds || []).includes(t.id)) rows.push(['goals', { ...g, taskIds: [...g.taskIds, id] }]);
+    }
+  } else if (!done && t.nextId) {
+    const nx = S.tasks.get(t.nextId);
+    if (nx && !nx.deleted && !nx.done) rows.push(['tasks', tomb(nx.id)]);
+    rows[0][1].nextId = null;
+  }
+  return rows;
+}
+
 async function toggleTask(id, row, e) {
   const t = S.tasks.get(id);
   if (!t) return;
@@ -1531,7 +1682,8 @@ async function toggleTask(id, row, e) {
     const r = row.querySelector('.chk i').getBoundingClientRect();
     burst(r.left + r.width / 2, r.top + r.height / 2, ['#ffc83d', '#ff9eb5', '#8ecbff'], 10, 50);
   }
-  await save([['tasks', { ...t, done, doneOn: done ? viewDay : null, doneAt: done ? Date.now() : null }]]);
+  await save(taskDoneRows(t, done, viewDay));
+  if (done && t.rep) toast('🔁 Наступна: ' + shortDate(S.tasks.get(S.tasks.get(t.id).nextId)?.date || ''));
   renderHero(); renderWeek(); renderLog();
   clearTimeout(taskRerender);
   taskRerender = setTimeout(() => { if (tab === 'today') renderTasks(); }, 450);
@@ -1599,6 +1751,7 @@ function dayLog(d) {
     const h = S.habits.get(m.h);
     if (!h || h.deleted) continue;
     const T = tgt(h);
+    if (isAmt(h)) { out.push({ t: (Array.isArray(m.times) && m.times[0]) || m.updated || 0, h, x: amtText(h, m.n) }); continue; }
     const times = Array.isArray(m.times) && m.times.length ? m.times.slice(0, m.n) : null;
     if (times) times.forEach((t, i) => out.push({ t, h, x: T > 1 ? `${i + 1}/${T}` : '' }));
     else out.push({ t: m.updated || 0, h, x: T > 1 ? `${m.n}/${T}` : '' });
@@ -1649,7 +1802,11 @@ function openTask(id) {
   $('tsTitle').value = t.title || '';
   $('tsDate').value = t.done ? (t.doneOn || t.date) : t.date;
   $('tsTime').value = t.time || '';
+  trep = t.rep ? { ...t.rep, days: [...(t.rep.days || [])] } : null;
+  $('tsSubIn').value = '';
+  renderTaskRep(); renderSubs();
   $('taskSheet').classList.add('open');
+  $('taskSheet').querySelector('.sheet-body').scrollTop = 0;
 }
 const closeTask = () => { $('taskSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); };
 $('tsCancel').addEventListener('click', closeTask);
@@ -1663,12 +1820,74 @@ $('tsSave').addEventListener('click', async () => {
   if (!title) { toast('Впиши, що треба зробити'); return; }
   const date = /^\d{4}-\d{2}-\d{2}$/.test($('tsDate').value) ? $('tsDate').value : t.date;
   const time = /^\d{2}:\d{2}/.test($('tsTime').value) ? $('tsTime').value.slice(0, 5) : '';
-  const upd = { ...t, title, time };
+  const upd = { ...t, title, time, rep: trep ? { ...trep } : null };
   if (t.done) upd.doneOn = date; else upd.date = date;
   await save([['tasks', upd]]);
   closeTask();
   render();
 });
+// Значки у рядку задачі: 🔁 повтор, ☑ 2/5 підзадачі
+function taskExtraTags(t, tags) {
+  if (t.rep) tags.push(el('span', { class: 'tag', text: '🔁 ' + (PRIV ? '' : repText(t.rep)) }));
+  const subs = t.subs || [];
+  if (subs.length) tags.push(el('span', { class: 'tag', text: `☑ ${subs.filter(x => x.d).length}/${subs.length}` }));
+}
+// --- Повтор у листі задачі (чорновик; зберігається кнопкою «Зберегти») ---
+let trep = null;
+function renderTaskRep() {
+  for (const b of $('tsRep').children) b.classList.toggle('active', (b.dataset.k || '') === (trep ? trep.k : ''));
+  $('tsRepDays').classList.toggle('hidden', !trep || trep.k !== 'days');
+  $('tsRepMonth').classList.toggle('hidden', !trep || trep.k !== 'month');
+  $('tsRepEvery').classList.toggle('hidden', !trep || trep.k !== 'every');
+  const ds = $('tsRepDays'); ds.innerHTML = '';
+  if (trep && trep.k === 'days') WD.forEach((name, i) => ds.append(el('button', { class: trep.days.includes(i) ? 'active' : '', text: name,
+    onclick: () => { trep.days = trep.days.includes(i) ? trep.days.filter(x => x !== i) : [...trep.days, i].sort(); renderTaskRep(); } })));
+  if (trep && trep.k === 'month') $('rmVal').textContent = trep.md;
+  if (trep && trep.k === 'every') { $('reVal').textContent = trep.n; $('reUnit').textContent = plural(trep.n, 'день', 'дні', 'днів'); }
+  const base = /^\d{4}-\d{2}-\d{2}$/.test($('tsDate').value) ? $('tsDate').value : todayKey();
+  $('tsRepHint').textContent = trep && !(trep.k === 'days' && !trep.days.length)
+    ? `Коли виконаєш — з’явиться знову: ${WD[wd(nextRepDate(trep, maxKey(base, todayKey())))]} ${shortDate(nextRepDate(trep, maxKey(base, todayKey())))}` : '';
+}
+$('tsRep').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = b.dataset.k;
+  const base = /^\d{4}-\d{2}-\d{2}$/.test($('tsDate').value) ? $('tsDate').value : todayKey();
+  trep = !k ? null : { k, days: trep && trep.days && trep.days.length ? trep.days : [wd(base)], md: (trep && trep.md) || Number(base.slice(8)), n: (trep && trep.n) || 2 };
+  haptic(); renderTaskRep();
+});
+$('tsDate').addEventListener('change', renderTaskRep);
+$('rmMinus').addEventListener('click', () => { trep.md = Math.max(1, trep.md - 1); renderTaskRep(); });
+$('rmPlus').addEventListener('click', () => { trep.md = Math.min(31, trep.md + 1); renderTaskRep(); });
+$('reMinus').addEventListener('click', () => { trep.n = Math.max(2, trep.n - 1); renderTaskRep(); });
+$('rePlus').addEventListener('click', () => { trep.n = Math.min(365, trep.n + 1); renderTaskRep(); });
+// --- Підзадачі: зберігаються одразу ---
+function renderSubs() {
+  const t = S.tasks.get(editTaskId), box = $('tsSubs');
+  box.innerHTML = '';
+  for (const x of (t && t.subs) || []) {
+    box.append(el('div', { class: 'sub' + (x.d ? ' on' : '') },
+      el('button', { class: 'ck', text: '✓', 'aria-label': 'Виконано', onclick: () => subsChange(l => l.map(y => y.id === x.id ? { ...y, d: !y.d } : y)) }),
+      el('span', { class: 'st', text: x.t }),
+      el('button', { class: 'x', text: '×', 'aria-label': 'Прибрати', onclick: () => subsChange(l => l.filter(y => y.id !== x.id)) })));
+  }
+}
+async function subsChange(fn) {
+  const t = S.tasks.get(editTaskId); if (!t) return;
+  const subs = fn([...(t.subs || [])]);
+  await save([['tasks', { ...t, subs }]]);
+  haptic(); renderSubs(); render();
+  if (subs.length && subs.every(x => x.d) && !t.done && (t.subs || []).some(x => !x.d)) toast('Усі пункти виконано 🎉 Познач і саму задачу');
+}
+function addSub() {
+  const v = $('tsSubIn').value.trim().replace(/\s+/g, ' ');
+  if (!v) { $('tsSubIn').focus(); return; }
+  $('tsSubIn').value = '';
+  subsChange(l => [...l, { id: newId(), t: v, d: false }]);
+  $('tsSubIn').focus();
+}
+$('tsSubAdd').addEventListener('click', addSub);
+$('tsSubIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addSub(); } });
+
 async function deleteTask(id) {
   if (!S.tasks.get(id)) return;
   await save([['tasks', tomb(id)]]);
@@ -2696,6 +2915,7 @@ function openHabit(id = null) {
   $('hsEmojiIn').value = '';
   $('hsDelete').classList.toggle('hidden', !h);
   $('hsArchive').classList.toggle('hidden', !h);
+  $('haGoal').value = isAmt(ed) ? fmtN(ed.target) : ''; $('haUnit').value = isAmt(ed) ? (ed.unit || '') : ''; $('haStep').value = isAmt(ed) && ed.step ? fmtN(ed.step) : '';
   $('hsArchive').textContent = h && h.archived ? '📤 Дістати з архіву' : '📦 В архів';
   renderHabitForm();
   $('habitSheet').classList.add('open');
@@ -2712,8 +2932,12 @@ function renderHabitForm() {
   t.classList.toggle('mono', ed.color === BLACK);
   t.querySelector('.emo').textContent = ed.emoji || '⭐';
   t.querySelector('.nm').textContent = ed.name || '…';
-  t.querySelector('.arc').style.strokeDashoffset = RING_C * (1 - 1 / Math.max(2, tgt(ed)));
-  t.querySelector('.meta').textContent = tgt(ed) > 1 ? `1/${tgt(ed)}` : '🔥 1';
+  const amt = isAmt(ed);
+  t.querySelector('.arc').style.strokeDashoffset = RING_C * (amt ? 0.5 : 1 - 1 / Math.max(2, tgt(ed)));
+  t.querySelector('.meta').textContent = amt ? amtText(ed, tgt(ed) / 2) : tgt(ed) > 1 ? `1/${tgt(ed)}` : '🔥 1';
+  $('hkTimes').classList.toggle('active', !amt); $('hkAmount').classList.toggle('active', amt);
+  $('hsAmount').classList.toggle('hidden', !amt);
+  $('hsTimesLbl').classList.toggle('hidden', amt); $('hsTimesBox').classList.toggle('hidden', amt);
   pv.append(t);
 
   const em = $('hsEmojis');
@@ -2764,16 +2988,31 @@ $('scDaily').addEventListener('click', () => { ed.sched = 'daily'; renderHabitFo
 $('scDays').addEventListener('click', () => { ed.sched = 'days'; renderHabitForm(); });
 $('scWeekly').addEventListener('click', () => { ed.sched = 'weekly'; renderHabitForm(); });
 $('hsCancel').addEventListener('click', closeHabit);
+const readAmtForm = () => { ed.target = parseN($('haGoal').value) || ed.target; ed.unit = $('haUnit').value.trim(); ed.step = parseN($('haStep').value) || ed.step; };
+$('hkTimes').addEventListener('click', () => { ed.kind = 'times'; ed.target = Math.max(1, Math.round(Number(ed.target) || 1)); renderHabitForm(); });
+$('hkAmount').addEventListener('click', () => {
+  ed.kind = 'amount';
+  $('haGoal').value = ed.target && ed.target !== 1 ? fmtN(ed.target) : '';
+  $('haUnit').value = ed.unit || ''; $('haStep').value = ed.step ? fmtN(ed.step) : '';
+  renderHabitForm(); $('haGoal').focus();
+});
+for (const id of ['haGoal', 'haUnit', 'haStep']) $(id).addEventListener('input', () => { readAmtForm(); renderHabitForm(); });
 
 $('hsSave').addEventListener('click', async () => {
   const name = $('hsName').value.trim().replace(/\s+/g, ' ');
   if (!name) { toast('Впиши назву'); $('hsName').focus(); return; }
   if (ed.sched === 'days' && !ed.days.length) { toast('Обери хоча б один день'); return; }
+  if (isAmt(ed)) {
+    readAmtForm();
+    if (!parseN($('haGoal').value)) { toast('Впиши ціль — скільки на день'); $('haGoal').focus(); return; }
+    if (!ed.step) ed.step = tgt(ed) >= 100 ? Math.round(tgt(ed) / 10) : tgt(ed) >= 10 ? 1 : Math.round(tgt(ed) / 4 * 100) / 100 || 1;
+  }
   const now = Date.now();
   const base = editHabitId ? S.habits.get(editHabitId) : { id: newId(), created: now, start: todayKey(), order: now };
   await save([['habits', {
     ...base, name, emoji: ed.emoji || '⭐', color: ed.color, target: tgt(ed),
     sched: ed.sched, days: [...ed.days].sort(), perWeek: perWeek(ed),
+    kind: isAmt(ed) ? 'amount' : 'times', unit: isAmt(ed) ? (ed.unit || '') : '', step: isAmt(ed) ? ed.step : null,
   }]]);
   closeHabit();
   haptic();
@@ -2789,6 +3028,38 @@ $('hsDelete').addEventListener('click', async () => {
   render();
   toast('Звичку видалено');
 });
+/* ---------- Кількісна звичка: додати / записати / скинути ---------- */
+let amt = null;   // { id, d }
+function openAmount(id, d) { amt = { id, d }; $('amIn').value = ''; renderAmount(); $('amtSheet').classList.add('open'); }
+function renderAmount() {
+  const h = amt && S.habits.get(amt.id);
+  if (!h || h.deleted) return closeAmount();
+  const n = cnt(h, amt.d), T = tgt(h), st = Number(h.step) || 1;
+  $('amTitle').textContent = ME(h.emoji || '⭐') + ' ' + M(h.name);
+  $('amDay').textContent = amt.d === todayKey() ? 'Сьогодні' : longDate(amt.d);
+  $('amVal').replaceChildren(fmtN(n), el('small', { text: ` / ${fmtN(T)}${h.unit ? ' ' + h.unit : ''}` + (n >= T ? ' ✓' : '') }));
+  const b = $('amBtns'); b.innerHTML = '';
+  const u = h.unit ? ' ' + h.unit : '';
+  b.append(el('button', { text: `−${fmtN(st)}`, onclick: () => amountAdd(-st) }),
+    el('button', { class: 'plus', text: `＋${fmtN(st)}${u}`, onclick: () => amountAdd(st) }),
+    el('button', { class: 'plus', text: `＋${fmtN(st * 2)}${u}`, onclick: () => amountAdd(st * 2) }));
+}
+async function amountSet(v) {
+  const h = S.habits.get(amt.id); if (!h) return;
+  const before = isDone(h, amt.d);
+  await setCount(h, amt.d, Math.max(0, Math.round(v * 100) / 100));
+  haptic();
+  if (!before && isDone(S.habits.get(amt.id), amt.d)) { const r = $('amVal').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, ['#ffc83d', '#ff9eb5', '#8ecbff'], 14, 70); }
+  renderAmount(); render();
+}
+const amountAdd = d => { const h = S.habits.get(amt.id); if (h) amountSet(cnt(h, amt.d) + d); };
+const closeAmount = () => { $('amtSheet').classList.remove('open'); amt = null; document.activeElement && document.activeElement.blur(); };
+$('amClose').addEventListener('click', closeAmount);
+$('amAdd').addEventListener('click', () => { const v = parseN($('amIn').value); if (!v) { toast('Впиши число'); return; } $('amIn').value = ''; amountAdd(v); });
+$('amIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('amAdd').click(); } });
+$('amSet').addEventListener('click', () => { const v = parseN($('amIn').value); if (v == null) { toast("Впиши число в полі вище"); $('amIn').focus(); return; } $('amIn').value = ''; amountSet(v); });
+$('amReset').addEventListener('click', () => amountSet(0));
+
 /* ---------- Архив привычек ---------- */
 async function archiveHabit(id) {
   const h = S.habits.get(id);
@@ -2966,6 +3237,7 @@ function goalTaskRow(t) {
   const tags = [];
   if (t.time && !PRIV) tags.push(el('span', { class: 'tag', text: '🕒 ' + t.time }));
   tags.push(el('span', { class: 'tag', text: t.done && t.doneOn ? '✓ ' + shortDate(t.doneOn) : shortDate(t.date) }));
+  taskExtraTags(t, tags);
   const row = el('div', { class: 'task' + (t.done ? ' done' : ''), 'data-id': t.id },
     el('button', { class: 'chk', 'aria-label': t.done ? 'Зняти позначку' : 'Виконано' }, el('i', { text: '✓' })),
     el('button', { class: 'body' }, el('span', { class: 't', text: M(t.title) }), el('span', { class: 'tags' }, tags)));
@@ -2975,7 +3247,7 @@ function goalTaskRow(t) {
       const done = !cur.done;
       haptic();
       row.classList.toggle('done', done);
-      await save([['tasks', { ...cur, done, doneOn: done ? todayKey() : null, doneAt: done ? Date.now() : null }]]);
+      await save(taskDoneRows(cur, done, todayKey()));
       setTimeout(() => { if (gvId) renderGoalView(); }, 450);
     },
     dbl: () => { haptic(); openTask(t.id); },
@@ -2999,6 +3271,7 @@ function renderGoalView() {
     bindGestures(t, {
       tap: async () => {                 // отметка за сегодня: +1, после выполнения — снова 0
         const cur = S.habits.get(h.id); if (!cur || cur.deleted) return;
+        if (isAmt(cur)) { haptic(); openAmount(cur.id, today); return; }
         const n = cnt(cur, today);
         haptic();
         await setCount(cur, today, n >= tgt(cur) ? 0 : n + 1);
@@ -3164,7 +3437,7 @@ function heatCell(h, d, today, card, pos) {
   const f = frac(h, d);
   const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: pos });
   if (f > 0) cell.style.background = `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
-  const label = `${WD[wd(d)]} ${shortDate(d)} · ${cnt(h, d)}/${tgt(h)}`;
+  const label = `${WD[wd(d)]} ${shortDate(d)} · ${isAmt(h) ? amtText(h, cnt(h, d)) : cnt(h, d) + '/' + tgt(h)}`;
   cell.addEventListener('click', () => showTip(card, cell, label));
   cell.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(card, cell, label); });
   cell.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
@@ -3634,6 +3907,7 @@ document.addEventListener('keydown', e => {
   if ($('habitSheet').classList.contains('open')) closeHabit();
   else if ($('taskSheet').classList.contains('open')) closeTask();
   else if ($('archSheet').classList.contains('open')) closeArchive();
+  else if ($('amtSheet').classList.contains('open')) closeAmount();
 });
 
 (async function start() {
