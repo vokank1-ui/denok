@@ -134,6 +134,13 @@
   .hgrid.rows .tile .mark { display: flex; grid-column: 3; grid-row: 1 / span 2; }
   .tile .mark i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #4a4a56; display: flex; align-items: center; justify-content: center;
     font-style: normal; font-size: 16px; font-weight: 900; color: transparent; transition: background .25s, border-color .25s, color .25s; }
+  /* Топ-звички: золото, срібло, бронза (фон завжди, навіть коли не виконана) */
+  .tile.tier1, .tile.tier2, .tile.tier3 { border-width: 1.5px; }
+  .tile.tier1 { background: linear-gradient(135deg, #5e4710 0%, #a07c18 48%, #4e3a0b 100%); border-color: #d9b23a; }
+  .tile.tier2 { background: linear-gradient(135deg, #3f444c 0%, #7f8893 48%, #353a41 100%); border-color: #c3cad3; }
+  .tile.tier3 { background: linear-gradient(135deg, #4c2a12 0%, #8f5328 48%, #3f220e 100%); border-color: #cd8a52; }
+  .tile.tier1 .meta, .tile.tier2 .meta, .tile.tier3 .meta { color: rgba(255,255,255,.85); }
+  .tile.tier1 .trk, .tile.tier2 .trk, .tile.tier3 .trk { stroke: rgba(0,0,0,.25); }
   .tile.done .mark i { background: var(--c); border-color: var(--c); color: #111; animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
   .hgrid.rows .tile.add { display: flex; min-height: 64px; font-size: 28px; }
 
@@ -312,6 +319,7 @@
   .tip { position: absolute; z-index: 5; background: #000; color: #fff; font-size: 13px; padding: 5px 9px; border-radius: 8px; pointer-events: none;
     white-space: nowrap; transform: translate(-50%, -100%); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
   .hcard { background: var(--panel); border-radius: 20px; padding: 14px; margin-top: 10px; position: relative; }
+  #vStats .hcard { content-visibility: auto; contain-intrinsic-size: auto 330px; }   /* карточки ниже экрана не раскладываются, пока до них не докрутишь */
   .hcard .hd { display: flex; align-items: center; gap: 12px; }
   .hcard .hd .badge { width: 40px; height: 40px; font-size: 21px; border-radius: 13px; }
   .hcard .hd b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -341,6 +349,16 @@
   .ynav button:disabled { opacity: .3; }
 
   /* ---------- Тост, конфетти ---------- */
+  .undo { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border-radius: 999px; background: #3a3a44; color: var(--text); font-weight: 650; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.45);
+    opacity: 0; pointer-events: none; transform: translateY(10px); transition: opacity .2s, transform .2s; }
+  .undo.show { opacity: 1; pointer-events: auto; transform: none; }
+  .undo b { min-width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #111; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  .sr-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; background: var(--panel); text-align: left; }
+  .sr-row .ok { color: var(--accent); flex-shrink: 0; }
+  .sr-row .pt { flex: 1; min-width: 0; word-break: break-word; }
+  .sr-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .sr-row mark { background: rgba(255,200,61,.3); color: inherit; border-radius: 3px; }
   .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
     background: #333; color: #fff; padding: 10px 16px; border-radius: 14px; z-index: 50; font-size: 15px;
     max-width: 90vw; text-align: center; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
@@ -432,6 +450,7 @@
           <p><b>Звички на «Сьогодні»</b></p>
           <div class="seg" id="layoutSeg"><button data-v="rows">▤ Смужки</button><button data-v="tiles">▦ Квадрати</button></div>
           <button class="btn-wide" id="archOpen">📦 Архів звичок</button>
+          <button class="btn-wide" id="searchBtn">🔍 Пошук виконаних задач</button>
         </div>
         <div class="box">
           <p><b>🙈 Прихований режим</b></p>
@@ -519,6 +538,10 @@
 
     <label class="field">Колір</label>
     <div class="colors" id="hsColors"></div>
+
+    <label class="field">Топ-звичка</label>
+    <div class="seg" id="hsTier"><button data-t="0">—</button><button data-t="1">🥇 Топ-1</button><button data-t="2">🥈 Топ-2</button><button data-t="3">🥉 Топ-3</button></div>
+    <p class="small" style="color:var(--muted);margin:6px 2px 0">Топ-звички завжди вгорі: спершу всі Топ-1, під ними Топ-2, далі Топ-3. Фон — золото, срібло, бронза.</p>
 
     <label class="field">Як рахувати</label>
     <div class="seg">
@@ -632,6 +655,19 @@
     </div>
   </div></div>
 </div>
+<!-- Пошук по виконаних задачах -->
+<div class="sheet" id="searchSheet">
+  <div class="sheet-head">
+    <button class="left" id="srClose">Закрити</button>
+    <h3>Пошук</h3>
+    <span style="min-width:90px"></span>
+  </div>
+  <div class="sheet-body"><div>
+    <input class="text" id="srIn" placeholder="Що шукаємо? Наприклад: оплатити" autocomplete="off" enterkeyhint="search">
+    <p class="small" id="srInfo" style="color:var(--muted);margin:10px 2px"></p>
+    <div class="picklist" id="srList"></div>
+  </div></div>
+</div>
 <!-- Архів звичок: статистика збережена, можна дістати назад -->
 <div class="sheet" id="archSheet">
   <div class="sheet-head">
@@ -725,6 +761,7 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<button class="undo" id="undoBtn">↩ Скасувати <b id="undoN">5</b></button>
 
 <script>
 /* =====================================================================
@@ -961,6 +998,9 @@ const EMOJIS = [
 
 const allHabits = () => [...S.habits.values()].filter(h => !h.deleted)        // вместе с архивом — для статистики прошлых дней
   .sort((a, b) => (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0));
+// Топ-звичка: h.tier = 1 / 2 / 3 (0 — звичайна)
+const tierOf = h => [1, 2, 3].includes(Number(h && h.tier)) ? Number(h.tier) : 0;
+const tierRank = h => tierOf(h) || 4;
 const liveHabits = () => allHabits().filter(h => !h.archived);
 /* Архив: h.archived — с какого дня привычка в архиве; h.pauses — прошлые периоды в архиве [[с, по], …].
    Дни в архиве — пауза: не считаются пропуском, не рвут серию и не портят процент. */
@@ -1172,7 +1212,7 @@ $('weekNext').addEventListener('click', () => weekArrow(7));
 // Лента дней: ведёшь пальцем — дни едут за ним, отпустил — останавливается ровно на дне.
 // Влево — к будущим дням, вправо — к прошлым. Выбранный день при этом не меняется.
 const STRIP_PAD = 14;                           // сколько дней дорисовано с каждой стороны
-let wsw = null, weekSwiped = 0, stripStep = 0;
+let wsw = null, weekSwiped = 0, stripStep = 0, stripW = 0;
 function stripBase() { return -STRIP_PAD * stripStep; }
 $('weekWrap').addEventListener('pointerdown', e => {
   if (e.button > 0 || e.target.closest('.arrow')) return;
@@ -1219,7 +1259,7 @@ function weekSwipeEnd(e) {
 $('weekWrap').addEventListener('pointerup', weekSwipeEnd);
 $('weekWrap').addEventListener('pointercancel', weekSwipeEnd);
 $('weekWrap').addEventListener('click', e => { if (Date.now() - weekSwiped < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
-window.addEventListener('resize', () => { if (tab === 'today') renderWeek(); });
+window.addEventListener('resize', () => { stripW = 0; if (tab === 'today') renderWeek(); });
 
 /* ---------- Прихований режим: назви й значки звичок, задач і цілей — зірочками ---------- */
 // Только на этом устройстве. Покупки и сама статистика (что и когда выполнено) не прячутся.
@@ -1259,7 +1299,8 @@ function renderWeek() {
   const today = todayKey();
   const from = stripFrom();
   const box = $('week');
-  const W = box.clientWidth || (box.parentNode.clientWidth - 60) || 300;
+  if (!stripW) stripW = box.clientWidth;             // меряем один раз: замер заставляет браузер пересчитать всю страницу
+  const W = stripW || (box.parentNode.clientWidth - 60) || 300;
   const dw = (W - 6 * 4) / 7;                    // ширина дня: ровно 7 в окне
   stripStep = dw + 4;
   const tr = el('div', { class: 'track', style: `transform:translateX(${stripBase()}px)` });
@@ -1335,6 +1376,7 @@ function fillTile(t, h, d, today = todayKey()) {
   if (s > 0) meta.append(el('span', { text: `🔥 ${s}` }));
   if (PRIV) meta.innerHTML = '';
   t.classList.toggle('done', n >= T);
+  for (const k of [1, 2, 3]) t.classList.toggle('tier' + k, tierOf(h) === k);
   t.classList.toggle('rest', !isDue(h, d) && n === 0);
   t.classList.toggle('locked', d > today);
 }
@@ -1540,7 +1582,7 @@ function renderHabitGrid() {
   // Показываем и дни до старта привычки — чтобы можно было отметить задним числом (старт тогда сдвинется)
   // Выполненные — наверх (внутри групп — свой порядок)
   const hs = allHabits().filter(h => habitOn(h, viewDay)).filter(h => h.sched !== 'days' || (h.days || []).includes(wd(viewDay)) || cnt(h, viewDay) > 0)
-    .sort((a, b) => isDone(b, viewDay) - isDone(a, viewDay));
+    .sort((a, b) => tierRank(a) - tierRank(b) || isDone(b, viewDay) - isDone(a, viewDay));   // топ-1 → топ-2 → топ-3 → решта; у межах — виконані вище
   const before = flipRects(grid);
   const shown = new Set();
   hs.forEach((h, i) => {
@@ -1867,7 +1909,11 @@ function renderSubs() {
     box.append(el('div', { class: 'subt' + (x.d ? ' on' : '') },
       el('button', { class: 'ck', text: '✓', 'aria-label': 'Виконано', onclick: () => subsChange(l => l.map(y => y.id === x.id ? { ...y, d: !y.d } : y)) }),
       el('span', { class: 'st', text: x.t }),
-      el('button', { class: 'x', text: '×', 'aria-label': 'Прибрати', onclick: () => subsChange(l => l.filter(y => y.id !== x.id)) })));
+      el('button', { class: 'x', text: '×', 'aria-label': 'Прибрати', onclick: async () => {
+        const tid = t.id, before = t.subs || [];
+        await subsChange(l => l.filter(y => y.id !== x.id));
+        offerUndo(async () => { const cur = S.tasks.get(tid); if (cur) await save([['tasks', { ...cur, subs: before }]]); if (editTaskId === tid) renderSubs(); });
+      } })));
   }
 }
 async function subsChange(fn) {
@@ -1887,11 +1933,34 @@ function addSub() {
 $('tsSubAdd').addEventListener('click', addSub);
 $('tsSubIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addSub(); } });
 
-async function deleteTask(id) {
-  if (!S.tasks.get(id)) return;
-  await save([['tasks', tomb(id)]]);
+/* ---------- «↩ Скасувати» після видалення: кнопка справа знизу, 5 секунд ---------- */
+let undoFn = null, undoTimer = null;
+function offerUndo(fn) {
+  undoFn = fn;
+  let left = 5;
+  $('undoN').textContent = left;
+  $('undoBtn').classList.add('show');
+  clearInterval(undoTimer);
+  undoTimer = setInterval(() => { left--; if (left <= 0) hideUndo(); else $('undoN').textContent = left; }, 1000);
+}
+function hideUndo() { clearInterval(undoTimer); undoFn = null; $('undoBtn').classList.remove('show'); }
+$('undoBtn').addEventListener('click', async () => {
+  const f = undoFn; hideUndo();
+  if (!f) return;
+  await f(); haptic(); render();
+  toast('↩ Повернуто');
+});
+// Видалити й запропонувати повернути (old — запис до видалення)
+async function removeWithUndo(kind, id, after) {
+  const old = S[kind].get(id);
+  if (!old || old.deleted) return;
+  await save([[kind, tomb(id)]]);
   render();
-  toast('Задачу видалено');
+  offerUndo(async () => { await save([[kind, { ...old }]]); if (after) after(); });
+}
+
+async function deleteTask(id) {
+  await removeWithUndo('tasks', id);
 }
 $('tsDelete').addEventListener('click', async () => {
   if (!editTaskId) return;
@@ -2678,10 +2747,7 @@ $('isSave').addEventListener('click', async () => {
   render();
 });
 async function deleteItem(id) {
-  const it = S.items.get(id);
-  if (!it || it.deleted) return;
-  await save([['items', tomb(id)]]);
-  render();
+  await removeWithUndo('items', id);
 }
 /* ---------- Виключення: посмотреть, найти, убрать или добавить ---------- */
 const junkLearned = () => Object.keys(LEARN.junk).filter(k => LEARN.junk[k] >= 2).sort();
@@ -2751,6 +2817,7 @@ $('isDelete').addEventListener('click', async () => {
 async function markNotItem(id) {
   const it = S.items.get(id);
   if (!it || it.deleted) return;
+  const junkBefore = { ...LEARN.junk }, exBefore = { ...LEARN.ex };
   for (const k of new Set([normW(it.name), normW(it.src || it.name)])) LEARN.junk[k] = 2;
   for (const w of normW(it.name).split(/\s+/)) delete LEARN.known[w];
   learnEx(it, l => l.filter(x => !sameName(x, it.name)));
@@ -2758,6 +2825,7 @@ async function markNotItem(id) {
   await save([['items', tomb(it.id)]]);
   render();
   toast(`«${it.name}» більше не додаватиметься`);
+  offerUndo(async () => { LEARN.junk = junkBefore; LEARN.ex = exBefore; saveLearn(); fuzzyCache.clear(); await save([['items', { ...it }]]); });   // повертаємо й покупку, і навчання
 }
 $('isJunk').addEventListener('click', async () => {
   const id = editItemId;
@@ -2931,6 +2999,8 @@ function renderHabitForm() {
   t.classList.toggle('mono', ed.color === BLACK);
   t.querySelector('.emo').textContent = ed.emoji || '⭐';
   t.querySelector('.nm').textContent = ed.name || '…';
+  for (const k of [1, 2, 3]) t.classList.toggle('tier' + k, tierOf(ed) === k);
+  for (const b of $('hsTier').children) b.classList.toggle('active', Number(b.dataset.t) === tierOf(ed));
   const amt = isAmt(ed);
   t.querySelector('.arc').style.strokeDashoffset = RING_C * (amt ? 0.5 : 1 - 1 / Math.max(2, tgt(ed)));
   t.querySelector('.meta').textContent = amt ? amtText(ed, tgt(ed) / 2) : tgt(ed) > 1 ? `1/${tgt(ed)}` : '🔥 1';
@@ -2987,6 +3057,7 @@ $('scDaily').addEventListener('click', () => { ed.sched = 'daily'; renderHabitFo
 $('scDays').addEventListener('click', () => { ed.sched = 'days'; renderHabitForm(); });
 $('scWeekly').addEventListener('click', () => { ed.sched = 'weekly'; renderHabitForm(); });
 $('hsCancel').addEventListener('click', closeHabit);
+$('hsTier').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ed.tier = Number(b.dataset.t); haptic(); renderHabitForm(); });
 const readAmtForm = () => { ed.target = parseN($('haGoal').value) || ed.target; ed.unit = $('haUnit').value.trim(); ed.step = parseN($('haStep').value) || ed.step; };
 $('hkTimes').addEventListener('click', () => { ed.kind = 'times'; ed.target = Math.max(1, Math.round(Number(ed.target) || 1)); renderHabitForm(); });
 $('hkAmount').addEventListener('click', () => {
@@ -3011,6 +3082,7 @@ $('hsSave').addEventListener('click', async () => {
   await save([['habits', {
     ...base, name, emoji: ed.emoji || '⭐', color: ed.color, target: tgt(ed),
     sched: ed.sched, days: [...ed.days].sort(), perWeek: perWeek(ed),
+    tier: tierOf(ed),
     kind: isAmt(ed) ? 'amount' : 'times', unit: isAmt(ed) ? (ed.unit || '') : '', step: isAmt(ed) ? ed.step : null,
   }]]);
   closeHabit();
@@ -3025,7 +3097,7 @@ $('hsDelete').addEventListener('click', async () => {
   await save([['habits', tomb(h.id)]]);
   closeHabit();
   render();
-  toast('Звичку видалено');
+  offerUndo(async () => { await save([['habits', { ...h }]]); });
 });
 /* ---------- Кількісна звичка: додати / записати / скинути ---------- */
 let amt = null;   // { id, d }
@@ -3058,6 +3130,39 @@ $('amAdd').addEventListener('click', () => { const v = parseN($('amIn').value); 
 $('amIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('amAdd').click(); } });
 $('amSet').addEventListener('click', () => { const v = parseN($('amIn').value); if (v == null) { toast("Впиши число в полі вище"); $('amIn').focus(); return; } $('amIn').value = ''; amountSet(v); });
 $('amReset').addEventListener('click', () => amountSet(0));
+
+/* ---------- Пошук по виконаних задачах ---------- */
+function renderSearch() {
+  const q = normW($('srIn').value.trim());
+  const done = liveTasks().filter(t => t.done).sort((a, b) => ((b.doneOn || b.date) > (a.doneOn || a.date) ? 1 : -1) || (b.doneAt || 0) - (a.doneAt || 0));
+  const words = q.split(/\s+/).filter(Boolean);
+  const hit = t => { const n = normW(t.title + ' ' + (t.subs || []).map(x => x.t).join(' ')); return words.every(w => n.includes(w)); };
+  const list = words.length ? done.filter(hit) : done.slice(0, 30);
+  $('srInfo').textContent = words.length ? (list.length ? `Знайдено: ${list.length}` : 'Нічого не знайдено') : (done.length ? 'Останні виконані задачі. Почни вводити, щоб шукати.' : 'Виконаних задач ще немає.');
+  const box = $('srList');
+  box.innerHTML = '';
+  for (const t of list.slice(0, 200)) {
+    const d = t.doneOn || t.date;
+    const title = el('span', { class: 'pt' });
+    if (PRIV) title.textContent = M(t.title);
+    else {
+      // підсвітити знайдене
+      const low = t.title.toLowerCase(); let i = 0;
+      const marks = [];
+      for (const w of words) { const j = normW(low).indexOf(w); if (j >= 0) marks.push([j, j + w.length]); }
+      marks.sort((a, b) => a[0] - b[0]);
+      for (const [a, b] of marks) { if (a < i) continue; title.append(t.title.slice(i, a), el('mark', { text: t.title.slice(a, b) })); i = b; }
+      title.append(t.title.slice(i));
+    }
+    const sub = (t.subs || []).length ? ` · ☑ ${(t.subs || []).filter(x => x.d).length}/${t.subs.length}` : '';
+    title.append(el('small', { text: `${WD[wd(d)]} ${shortDate(d)}${d.slice(0, 4) !== todayKey().slice(0, 4) ? '.' + d.slice(0, 4) : ''}${t.time ? ' · ' + t.time : ''}${sub}` }));
+    box.append(el('button', { class: 'sr-row', onclick: () => { closeSearch(); setTab('today'); goDay(d); } }, el('span', { class: 'ok', text: '✓' }), title));
+  }
+}
+const closeSearch = () => { $('searchSheet').classList.remove('open'); document.activeElement && document.activeElement.blur(); };
+$('searchBtn').addEventListener('click', () => { $('srIn').value = ''; renderSearch(); $('searchSheet').classList.add('open'); setTimeout(() => $('srIn').focus(), 250); });
+$('srClose').addEventListener('click', closeSearch);
+$('srIn').addEventListener('input', renderSearch);
 
 /* ---------- Архив привычек ---------- */
 async function archiveHabit(id) {
@@ -3212,7 +3317,7 @@ $('gsDelete').addEventListener('click', async () => {
   await save([['goals', tomb(g.id)]]);
   closeGoal(); closeGoalView();
   render();
-  toast('Ціль видалено');
+  offerUndo(async () => { await save([['goals', { ...g }]]); });
 });
 
 // --- Экран цели ---
@@ -3431,16 +3536,14 @@ function setStatsRange(r) {
 }
 
 // Одна клеточка тепловой карты
+// Одна клеточка тепловой карты — строкой HTML (тысячи клеточек так создаются в разы быстрее)
 function heatCell(h, d, today, card, pos) {
   const on = onSchedule(h, d);
   const f = frac(h, d);
-  const cell = el('i', { class: (on || f > 0 ? '' : 'off') + (d === today ? ' today' : ''), style: pos });
-  if (f > 0) cell.style.background = `color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * f)}%, var(--panel2))`;
+  const cls = (on || f > 0 ? '' : 'off') + (d === today ? ' today' : '');
+  const bg = f > 0 ? `;background:color-mix(in srgb, ${doneCol(h.color)} ${Math.round(30 + 70 * f)}%, var(--panel2))` : '';
   const label = `${WD[wd(d)]} ${shortDate(d)} · ${isAmt(h) ? amtText(h, cnt(h, d)) : cnt(h, d) + '/' + tgt(h)}`;
-  cell.addEventListener('click', () => showTip(card, cell, label));
-  cell.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') showTip(card, cell, label); });
-  cell.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
-  return cell;
+  return `<i class="${cls}" style="${pos}${bg}" data-tip="${label.replace(/[&"<]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;' }[c]))}"></i>`;
 }
 
 // Год: строки — месяцы, клеточки — дни 1…31
@@ -3448,23 +3551,25 @@ function yearHeat(h, today, card) {
   const y = statsYear;
   const heat = el('div', { class: 'heat year', style: 'grid-template-columns:20px repeat(31,minmax(0,1fr))' });
   let doneDays = 0;
+  const cells = [];
   for (let m = 0; m < 12; m++) {
     heat.append(el('span', { class: 'ml', style: `grid-column:1;grid-row:${m + 1}`, text: MON[m] }));
     const days = new Date(y, m + 1, 0).getDate();
     for (let i = 1; i <= days; i++) {
       const d = `${y}-${pad(m + 1)}-${pad(i)}`;
       const pos = `grid-column:${i + 1};grid-row:${m + 1}`;
-      if (d > today) { heat.append(el('i', { class: 'off future', style: pos })); continue; }
+      if (d > today) { cells.push(`<i class="off future" style="${pos}"></i>`); continue; }
       if (isDone(h, d)) doneDays++;
-      heat.append(heatCell(h, d, today, card, pos));
+      cells.push(heatCell(h, d, today, card, pos));
     }
   }
+  heat.insertAdjacentHTML('beforeend', cells.join(''));
   return { heat, doneDays };
 }
 
 function habitCard(h, today) {
   const unit = h.sched === 'weekly' ? 'тиж.' : 'дн.';
-  const card = el('div', { class: 'hcard', style: `--c:${doneCol(h.color)}` },
+  const card = el('div', { class: 'hcard tipbox', style: `--c:${doneCol(h.color)}` },
     el('div', { class: 'hd' }, el('span', { class: 'badge', text: ME(h.emoji || '⭐') }), el('b', { text: M(h.name) }),
       el('small', { style: 'color:var(--muted);font-size:12px', text: schedText(h) })),
     el('div', { class: 'nums' },
@@ -3479,6 +3584,7 @@ function habitCard(h, today) {
     return card;
   }
 
+  const cells = [];
   // Тепловая карта: колонки — недели, строки — дни (пн…нд). Насыщенность цвета = сколько выполнено.
   // Ровно 4 календарных месяца: с 1-го числа три месяца назад по сегодня (напр. вер, жов, лис, гру)
   const t0 = parseKey(today);
@@ -3499,9 +3605,10 @@ function habitCard(h, today) {
     for (let i = 0; i < 7; i++) {
       const d = addDays(ws, i);
       if (d > today || d < from) continue;
-      heat.append(heatCell(h, d, today, card, `grid-column:${w + 1};grid-row:${i + 2}`));
+      cells.push(heatCell(h, d, today, card, `grid-column:${w + 1};grid-row:${i + 2}`));
     }
   }
+  heat.insertAdjacentHTML('beforeend', cells.join(''));
   card.append(heat, heatLegend(h, ''));
   return card;
 }
@@ -3532,6 +3639,10 @@ function showTip(container, target, text) {
   tipTimer = setTimeout(hideTip, 2200);
 }
 function hideTip() { if (tipEl) { tipEl.remove(); tipEl = null; } }
+// Подсказки клеточек тепловой карты: один обработчик на весь документ
+document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.tipbox [data-tip]'); if (c) showTip(c.closest('.tipbox'), c, c.dataset.tip); });
+document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const c = e.target.closest && e.target.closest('.tipbox [data-tip]'); if (c) showTip(c.closest('.tipbox'), c, c.dataset.tip); });
+document.addEventListener('pointerout', e => { if (e.pointerType === 'mouse' && e.target.dataset && e.target.dataset.tip) hideTip(); });
 $('main').addEventListener('scroll', hideTip, { passive: true });
 
 /* =====================================================================
@@ -3907,6 +4018,7 @@ document.addEventListener('keydown', e => {
   else if ($('taskSheet').classList.contains('open')) closeTask();
   else if ($('archSheet').classList.contains('open')) closeArchive();
   else if ($('amtSheet').classList.contains('open')) closeAmount();
+  else if ($('searchSheet').classList.contains('open')) closeSearch();
 });
 
 (async function start() {
