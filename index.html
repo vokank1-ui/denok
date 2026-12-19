@@ -141,6 +141,11 @@
   .tile.tier3 { background: linear-gradient(135deg, #4c2a12 0%, #8f5328 48%, #3f220e 100%); border-color: #cd8a52; }
   .tile.tier1 .meta, .tile.tier2 .meta, .tile.tier3 .meta { color: rgba(255,255,255,.85); }
   .tile.tier1 .trk, .tile.tier2 .trk, .tile.tier3 .trk { stroke: rgba(0,0,0,.25); }
+  /* Кільце навколо емодзі й галочка — у колір рангу (перебиває власний колір звички) */
+  .tile.tier1 { --c: #ffd54a !important; }
+  .tile.tier2 { --c: #eef2f7 !important; }
+  .tile.tier3 { --c: #f2a468 !important; }
+  .tile.tier1 .arc, .tile.tier2 .arc, .tile.tier3 .arc { stroke: var(--c); }
   .tile.done .mark i { background: var(--c); border-color: var(--c); color: #111; animation: pop .45s cubic-bezier(.3,1.8,.5,1); }
   .hgrid.rows .tile.add { display: flex; min-height: 64px; font-size: 28px; }
 
@@ -1004,6 +1009,7 @@ const allHabits = () => [...S.habits.values()].filter(h => !h.deleted)        //
   .sort((a, b) => (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0));
 // Топ-звичка: h.tier = 1 / 2 / 3 (0 — звичайна)
 const tierOf = h => [1, 2, 3].includes(Number(h && h.tier)) ? Number(h.tier) : 0;
+const TIER_COL = { 1: '#ffd54a', 2: '#eef2f7', 3: '#f2a468' };   // ті самі кольори, що в CSS .tile.tierN
 const tierRank = h => tierOf(h) || 4;
 const liveHabits = () => allHabits().filter(h => !h.archived);
 /* Архив: h.archived — с какого дня привычка в архиве; h.pauses — прошлые периоды в архиве [[с, по], …].
@@ -1575,7 +1581,7 @@ async function tapHabit(h, n, tileEl) {
   renderToday();
   if (!before && n >= tgt(h)) {
     const r = tileEl.querySelector('.ring').getBoundingClientRect();
-    burst(r.left + r.width / 2, r.top + r.height / 2, [doneCol(h.color || COLORS[0]), '#ffffff', '#ffc83d'], 14, 70);
+    burst(r.left + r.width / 2, r.top + r.height / 2, [TIER_COL[tierOf(h)] || doneCol(h.color || COLORS[0]), '#ffffff', '#ffc83d'], 14, 70);
   }
   await p;
 }
