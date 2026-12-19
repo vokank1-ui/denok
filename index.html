@@ -2073,11 +2073,21 @@ function splitWords(chunk) {
   return groups.map(g => g.toks.join(' '));
 }
 // Марка отдельным куском после товара той же категории — часть этого товара («молоко» + «галичина»)
+// Тара и единицы без числа: «лоток», «пачка». Что к чему относится, учим парами, а не для слова вообще:
+//   LEARN.join['🥚 лоток']          — после яиц «лоток» относится к ним («яйца лоток»)
+//   LEARN.split['лоток кока-кола']  — здесь «лоток» не от кока-колы («2 пляшки кока-кола» при этом целая)
+const isMeasure = t => NUM.test(t) || UNIT.test(t);
+const unitsOnly = toks => toks.length > 0 && toks.every(t => UNIT.test(t) && !NUM.test(t));
+const unitKey = (name, u) => lexEmoji(name) + ' ' + normW(u);
 function mergeBrands(arr) {
   const out = [];
   for (const p of arr) {
     const t = p.trim().split(/\s+/), b = normW(t[0] || '');
     const prevE = out.length ? lexEmoji(out[out.length - 1]) : null;
+    if (prevE && unitsOnly(t.slice(0, 1)) && LEARN.join[prevE + ' ' + b]) {       // «яйця» + «лоток хліб» → «яйця лоток», «хліб»
+      const rest = t.slice(1), rc = rest.length ? lexEmoji(rest.join(' ')) : null;
+      if (!rest.length || rc !== prevE) { out[out.length - 1] += ' ' + t[0]; if (rest.length) out.push(rest.join(' ')); continue; }
+    }
     const learnedJoin = out.length && t.length === 1 && LEARN.join[b];
     if (learnedJoin || (t.length === 1 && BRAND_SET.has(b) && prevE && emoGroup(prevE) === emoGroup(LEX_EMO.get(b)))) out[out.length - 1] += ' ' + p.trim();
     else out.push(p);
@@ -2174,7 +2184,9 @@ function splitMixed(name) {
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i], prev = cur[cur.length - 1];
     const c = (prev && PREP.test(prev)) ? null : wordCat(t);
-    const learnedCut = cur.length && LEARN.split[normW(t)] && !(prev && PREP.test(prev)) && !LEARN.join[normW(t)];
+    const learnedCut = cur.length && !PREP.test(prev) && (cur.every(isMeasure)
+      ? unitsOnly(cur) && LEARN.split[normW(prev) + ' ' + normW(t)]               // «2 пляшки | кока-кола» не режем никогда
+      : LEARN.split[normW(t)] && !LEARN.join[normW(t)]);
     if (learnedCut || (c && cat && emoGroup(c) !== emoGroup(cat) && !COMPLEMENT_FIRST.has(cat) && !LEARN.join[normW(t)])) { out.push(cur.join(' ')); cur = []; cat = null; }
     cur.push(t);
     if (c && !cat && !(prev && PREP.test(prev))) cat = c;
@@ -2225,6 +2237,21 @@ function learnFromStore() {
   if (typeof fuzzyCache !== 'undefined') fuzzyCache.clear();
   try { localStorage.setItem(LEARN_KEY, JSON.stringify(LEARN)); } catch {}
 }
+// Один раз: тару, которую ты уже правил раньше («яйца лоток», «кока-кола»), доучиваем из сохранённых примеров
+function unitsFromExamples() {
+  const K = 'denok-learn-units';
+  if (localStorage.getItem(K)) return;
+  for (const v of Object.values(LEARN.ex)) {
+    let l = []; try { l = JSON.parse(v).i || []; } catch {}
+    l.forEach((name, i) => {
+      const t = name.split(/\s+/).filter(Boolean), u = t[t.length - 1];
+      if (!u || !unitsOnly([u]) || t.some(x => NUM.test(x))) return;
+      if (t.length > 1 && lexEmoji(name)) LEARN.join[unitKey(name, u)] = 1;
+      if (l[i + 1]) LEARN.split[normW(u) + ' ' + normW(l[i + 1].split(/\s+/)[0])] = 1;
+    });
+  }
+  localStorage.setItem(K, '1'); saveLearn();
+}
 function initLearn() {
   const hasStore = [...S.learn.values()].some(r => !r.deleted);
   learnReady = true;
@@ -2235,6 +2262,7 @@ function initLearn() {
     let extra = false;
     for (const t of LEARN_TYPES) for (const [w, v] of Object.entries(local[t] || {})) if (LEARN[t][w] === undefined && !S.learn.has(t + ':' + w)) { LEARN[t][w] = v; extra = true; }
     if (extra) { applyUnstop(); saveLearn(); }
+    unitsFromExamples();
   } else saveLearn();                // первый запуск новой версии: переносим из памяти устройства в базу
 }
 const isJunkName = n => (LEARN.junk[normW(n)] || 0) >= 2;
@@ -2394,7 +2422,10 @@ async function splitItem(id, k) {
   if (k < 1 || k >= toks.length) return;
   const a = toks.slice(0, k).join(' '), b = capFirst(toks.slice(k).join(' '));
   const w = normW(toks[k]);
-  if (splitWordOk(w)) { LEARN.split[w] = 1; delete LEARN.join[w]; }   // «за», «на», «і» не учим — это обрывки
+  const left = toks.slice(0, k);
+  if (unitsOnly(left)) LEARN.split[normW(left[left.length - 1]) + ' ' + w] = 1;                  // «лоток | кока-кола» — только эта пара
+  else if (splitWordOk(w) && !left.every(isMeasure)) { LEARN.split[w] = 1; delete LEARN.join[w]; }   // «за», «на», «і» не учим — это обрывки
+  if (unitsOnly([toks[k]])) delete LEARN.join[unitKey(a, toks[k])];
   learnEx(it, l => { const i = l.findIndex(x => sameName(x, it.name)); if (i < 0) return null; l.splice(i, 1, a, b); return l; });
   const now = Date.now();
   await save([
@@ -2416,7 +2447,10 @@ async function mergeItems(idA, idB) {
   const [up, low] = list.findIndex(x => x.id === A.id) <= list.findIndex(x => x.id === B.id) ? [A, B] : [B, A];
   const name = up.name + ' ' + lowFirst(low.name);
   const toks = low.name.split(/\s+/).filter(Boolean);
-  if (toks.length === 1) { const w = normW(toks[0]); if (splitWordOk(w)) { LEARN.join[w] = 1; delete LEARN.split[w]; } }
+  const upT = up.name.split(/\s+/).filter(Boolean), w0 = normW(toks[0] || '');
+  if (unitsOnly(upT)) delete LEARN.split[normW(upT[upT.length - 1]) + ' ' + w0];              // «лоток» + «яєць»
+  else if (toks.length === 1 && unitsOnly(toks)) { if (lexEmoji(up.name)) LEARN.join[unitKey(up.name, w0)] = 1; }   // «яйца» + «лоток»
+  else if (toks.length === 1 && splitWordOk(w0)) { LEARN.join[w0] = 1; delete LEARN.split[w0]; }
   if (up.dict && up.dict === low.dict) learnEx(up, l => {
     const i = l.findIndex(x => sameName(x, up.name)), j = l.findIndex(x => sameName(x, low.name));
     if (i < 0 || j < 0) return null;
@@ -2531,7 +2565,8 @@ async function llmItems(text) {
     else for (const piece of splitMixed(toks.join(' '))) {
       // отдельная марка после товара той же категории — часть его («чипси» + «лейс»)
       const last = parts[parts.length - 1];
-      if (last && !last.tail.length && mergeBrands([last.head, piece]).length === 1) last.head += ' ' + piece;
+      const r = last && !last.tail.length ? mergeBrands([last.head, piece]) : null;
+      if (r && r[0] !== last.head) { last.head = r[0]; if (r[1]) parts.push({ head: r[1], tail: [] }); }
       else parts.push({ head: piece, tail: [] });
     }
   }
@@ -2593,7 +2628,8 @@ async function addItemFromInput() {
   if (!text.trim()) { $('newItem').focus(); return; }
   $('newItem').value = '';
   const voice = kbVoice; kbVoice = false;
-  await addItems(text, voice);
+  const cut = voice ? text.search(MIC_END) : -1;
+  await addItems(cut >= 0 ? text.slice(0, cut) : text, voice);
 }
 $('addItem').addEventListener('click', addItemFromInput);
 $('newItem').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addItemFromInput(); } });
@@ -2842,7 +2878,8 @@ $('isJunk').addEventListener('click', async () => {
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 // Слушаем до 1 минуты. Закончить раньше: сказать «це все» / «это всё» или нажать ⏹.
 const MIC_MS = 60 * 1000;
-const MIC_END = /(^|[\s,.;!?])(це|оце|это|ето|то)\s+(все|всё|усе)(?=[\s,.;!?]|$)/i;
+// «це все» / «это всё». iPhone слушает українською, тому російське «это всё» пише по-різному: «ето всьо», «эта все», «є то все», «это в се»
+const MIC_END = /(^|[\s,.;!?])(?:о?це|[эеє]\s?т[оа]|то)\s*(?:[ву]\s?с|ф\s?с)(?:[еёє]\u0308?|ьо|йо)(?=[\s,.;!?]|$)/i;
 let mic = null;            // { parts, cur, end, done, rec, timer, quick }
 function micUI(on, left) {
   const big = !$('bigMicWrap').classList.contains('hidden');
