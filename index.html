@@ -2588,7 +2588,8 @@ async function addItemFromInput() {
   const text = $('newItem').value;
   if (!text.trim()) { $('newItem').focus(); return; }
   $('newItem').value = '';
-  await addItems(text, false);
+  const voice = kbVoice; kbVoice = false;
+  await addItems(text, voice);
 }
 $('addItem').addEventListener('click', addItemFromInput);
 $('newItem').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addItemFromInput(); } });
@@ -2842,7 +2843,7 @@ let mic = null;            // { parts, cur, end, done, rec, timer, quick }
 function micUI(on, left) {
   const big = !$('bigMicWrap').classList.contains('hidden');
   for (const b of [$('micBtn'), $('bigMic')]) { b.classList.toggle('on', on); b.textContent = on ? '⏹' : '🎤'; }
-  const hint = on ? `Говори… ${Math.ceil(left / 1000)} с. Скажи «це все» або натисни ⏹.` : '';
+  const hint = !on ? '' : mic && mic.prep ? '⏳ Секунду, не говори…' : `🎙 Говори… ${Math.ceil(left / 1000)} с. Скажи «це все» або натисни ⏹.`;
   $('shopHint').textContent = big ? '' : hint;
   $('bigMicHint').textContent = on ? hint : 'Натисни й скажи, що купити';
 }
@@ -2850,7 +2851,8 @@ async function finishMic() {
   if (!mic || mic.done) return;
   const m = mic; m.done = true; mic = null;
   clearInterval(m.timer); clearTimeout(m.wd);
-  closeRec(m.rec);
+  if (IOS) { if (iosLive && iosLive.m === m) iosLive.m = null; }   // запись НЕ обрываем (см. iosListen) — просто перестаём слушать её результаты
+  else closeRec(m.rec);
   micUI(false);
   let text = [...m.parts, m.cur].filter(Boolean).join(' ');
   const cut = text.search(MIC_END);
@@ -2863,8 +2865,7 @@ ${addItems.by}` : '');
     clearTimeout(finishMic.hintT); finishMic.hintT = setTimeout(() => { if (!mic) $('shopHint').textContent = ''; }, 12000);
   }
 }
-// iPhone закрывает распознавание не сразу. Если новое запустить, пока старое ещё держит микрофон,
-// новое «глохнет»: показывает, что слушает, но слов не приходит. Поэтому ждём, пока старое закроется.
+// Не iPhone: ждём, пока предыдущее распознавание закроется, и только потом запускаем новое
 let recClosing = null;     // Promise — пока предыдущее распознавание закрывается
 function closeRec(r) {
   if (!r || r.closed) return;
@@ -2888,7 +2889,7 @@ async function micListen() {
   m.wd = setTimeout(() => {
     if (m.done || m.rec !== r || r.gotResult) return;
     m.restarts = (m.restarts || 0) + 1;
-    if (m.restarts >= 2 && !m.anyResult) micReloadUI(true);   // 10 с тишины — скорее всего микрофон «завис» после сворачивания
+    if (m.restarts >= 2 && !m.anyResult) micHelpUI(true);       // 10 с тишины
     if (m.restarts > 8) return;                      // дальше не дёргаем — пусть просто идёт таймер
     if (m.cur) { m.parts.push(m.cur); m.cur = ''; }
     closeRec(r);
@@ -2896,7 +2897,7 @@ async function micListen() {
   }, MIC_WD_MS);
   r.onresult = e => {
     if (m.done) return;
-    r.gotResult = true; m.restarts = 0; m.anyResult = true; micReloadUI(false);
+    r.gotResult = true; m.restarts = 0; m.anyResult = true; micHelpUI(false);
     const parts = [];
     for (const res of e.results) parts.push(res[0].transcript.trim());
     m.cur = parts.filter(Boolean).join(' ');       // iPhone режет речь на куски где попало — склеиваем пробелом
@@ -2920,28 +2921,106 @@ async function micListen() {
   r.start();
 }
 function stopMic() { finishMic(); }
-// iPhone: после сворачивания приложения микрофон у распознавания речи часто «отваливается» —
-// оно показывает, что слушает, но звука нет. Поэтому: при сворачивании останавливаем, а при следующем
-// запуске сначала будим микрофон напрямую (открыть и сразу закрыть), и только потом слушаем.
-let micWake = false;
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { micWake = true; if (mic) finishMic(); }
-});
-window.addEventListener('pagehide', () => { micWake = true; if (mic) finishMic(); });
-// Кнопка на крайний случай: перезапустить приложение (всё уже сохранено)
-let micReloadBtn = null;
-function micReloadUI(show) {
-  if (!show) { if (micReloadBtn) micReloadBtn.classList.add('hidden'); return; }
-  if (!micReloadBtn) {
-    micReloadBtn = el('button', { class: 'btn-wide accent', text: '🔄 Не чує? Перезапустити мікрофон', onclick: async () => { if (mic) await finishMic(); location.reload(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && mic) finishMic(); });
+window.addEventListener('pagehide', () => { if (mic) finishMic(); });
+
+/* ---------- Микрофон на iPhone ----------
+   Баг iOS 27 (https://bugs.webkit.org/show_bug.cgi?id=321436): первая диктовка работает, а все следующие «глухие» —
+   микрофон будто включён, но слов нет. Не помогают: новое распознавание, пауза, getUserMedia, перезагрузка страницы.
+   Помогает только всё вместе (комментарии 8 и 9 в том баге):
+     1) никогда не обрывать запись через stop() / abort() — continuous = false, она закрывается сама после паузы в речи;
+     2) перед КАЖДОЙ записью iPhone коротко говорит слово своим голосом, и запись стартует сразу после него.
+   Поэтому ⏹ и «це все» только забирают текст, а сама запись тихо закрывается сама. */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let iosLive = null;        // { m, text, closed } — запись, которая ещё не закрылась (m — чья диктовка, null — уже ничья)
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function iosCue(word) {
+  return new Promise(res => {
+    const sp = window.speechSynthesis;
+    if (!sp || !window.SpeechSynthesisUtterance) return res();
+    let ended = false;
+    const end = () => { if (!ended) { ended = true; setTimeout(res, 350); } };
+    try {
+      if (sp.speaking || sp.pending) sp.cancel();
+      const u = new SpeechSynthesisUtterance(word);
+      u.lang = 'uk-UA'; u.rate = 1.15; u.onend = end; u.onerror = end;
+      iosCue.u = u;                                  // держим ссылку, иначе onend может не прийти
+      sp.speak(u);
+      setTimeout(end, 2500);
+    } catch { end(); }
+  });
+}
+async function iosListen(m, word) {
+  m.prep = true;
+  if (iosLive) {
+    // Прошлая запись ещё открыта и в ней тишина — продолжаем слушать её же
+    if (!iosLive.text) { iosLive.m = m; m.prep = false; micUI(true, m.end - Date.now()); return; }
+    const old = iosLive;
+    await Promise.race([old.closed, pause(9000)]);
+    if (iosLive === old) iosLive = null;
+    if (m.done) return;
+  }
+  await iosCue(word);
+  if (m.done || iosLive) return;
+  const r = new SpeechRec(), t0 = Date.now();
+  let close;
+  const L = iosLive = { m, text: '', closed: new Promise(res => { close = res; }), r };
+  r.lang = 'uk-UA'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  r.onresult = e => {
+    // своё «Слухаю» / «Ще» из динамика в покупки не берём
+    L.text = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join(' ').replace(/^(слухаю|ще)(?=[\s,.!?]|$)[\s,.!?]*/i, '');
+    const c = L.m;
+    if (!c || c.done || !L.text) return;
+    c.cur = L.text; c.anyResult = true; micHelpUI(false);
+    const all = [...c.parts, c.cur].join(' ');
+    $('newItem').value = all;
+    if (MIC_END.test(all)) finishMic();
+  };
+  r.onerror = e => {
+    const c = L.m;
+    if (!c || c.done) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Дозволь доступ до мікрофона'); c.aborted = true; finishMic(); }
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Мікрофон: ' + e.error);
+  };
+  r.onend = () => {
+    if (iosLive === L) iosLive = null;
+    close();
+    const c = L.m;
+    if (!c || c.done) return;
+    c.cur = '';
+    if (L.text) {
+      c.parts.push(L.text);
+      if (c.end - Date.now() > 4000) { iosListen(c, 'Ще').catch(() => finishMic()); micUI(true, c.end - Date.now()); }
+      else finishMic();
+    } else if (!c.parts.length && !c.retried && Date.now() - t0 < 1500) { c.retried = true; iosListen(c, 'Слухаю').catch(() => finishMic()); }   // закрылась сразу — ещё одна попытка
+    else { const none = !c.parts.length; finishMic(); if (none) micHelpUI(true); }      // помолчал — значит, всё сказал
+  };
+  try { r.start(); } catch (e) { if (iosLive === L) iosLive = null; close(); throw e; }
+  m.prep = false;
+  micUI(true, m.end - Date.now());
+  clearTimeout(m.wd);
+  m.wd = setTimeout(() => { if (!m.done && !m.anyResult) micHelpUI(true); }, 10000);
+}
+
+// Не слышит: запасной путь — диктовка с клавиатуры (она работает всегда). Текст разбирается так же, как голос.
+let micHelpBox = null, kbVoice = false;
+function micHelpUI(show) {
+  if (!show) { if (micHelpBox) micHelpBox.classList.add('hidden'); return; }
+  if (!micHelpBox) {
+    micHelpBox = el('div', {},
+      el('button', { class: 'btn-wide accent', text: '⌨️ Не чує? Диктуй з клавіатури', onclick: () => {
+        if (mic) { mic.aborted = true; finishMic(); }
+        kbVoice = true; $('newItem').focus(); micHelpUI(false);
+        toast('Натисни 🎤 на клавіатурі, продиктуй і тисни ✓');
+      } }));
   }
   const big = !$('bigMicWrap').classList.contains('hidden');
-  (big ? $('bigMicWrap') : $('shopHint').parentNode).insertBefore(micReloadBtn, big ? null : $('shopHint').nextSibling);
-  micReloadBtn.classList.remove('hidden');
+  (big ? $('bigMicWrap') : $('shopHint').parentNode).insertBefore(micHelpBox, big ? null : $('shopHint').nextSibling);
+  micHelpBox.classList.remove('hidden');
 }
 function startMic() {
   if (mic) { finishMic(); return; }
-  micReloadUI(false);
+  micHelpUI(false);
   if (!SpeechRec) {
     toast('Тут диктування недоступне — натисни 🎤 на клавіатурі');
     $('newItem').focus();
@@ -2950,14 +3029,7 @@ function startMic() {
   haptic();
   mic = { parts: [], cur: '', end: Date.now() + MIC_MS, done: false };
   const m = mic;
-  const go = () => micListen().catch(() => { if (mic === m) { m.aborted = true; finishMic(); } toast('Мікрофон не запустився'); });
-  const md = navigator.mediaDevices;
-  if (micWake && md && md.getUserMedia) {
-    micWake = false;
-    md.getUserMedia({ audio: true })
-      .then(s => s.getTracks().forEach(t => t.stop()), () => {})
-      .then(() => setTimeout(() => { if (mic === m && !m.done) go(); }, 250));
-  } else go();
+  (IOS ? iosListen(m, 'Слухаю') : micListen()).catch(() => { if (mic === m) { m.aborted = true; finishMic(); } toast('Мікрофон не запустився'); });
   micUI(true, MIC_MS);
   m.timer = setInterval(() => { const left = m.end - Date.now(); if (left <= 0) finishMic(); else if (!m.done) micUI(true, left); }, 1000);
 }
