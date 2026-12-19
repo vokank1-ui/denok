@@ -434,6 +434,10 @@
         <div class="box">
           <p><b>Покупки</b></p>
           <button class="btn-wide" id="junkOpen">🚫 Виключення — слова, які не стають покупками</button>
+          <div id="cueBox" class="hidden">
+            <p class="small">Голос айфона перед диктовкою (обхід помилки iOS 27). Якщо на «Тихо» мікрофон чує лише перший раз — увімкни «Вголос».</p>
+            <div class="seg" id="cueSeg"><button data-v="quiet">🔇 Тихо</button><button data-v="loud">🔊 Вголос</button></div>
+          </div>
         </div>
         <div class="box">
           <p><b>🧠 Нейромережа (експеримент)</b></p>
@@ -2842,7 +2846,7 @@ const MIC_END = /(^|[\s,.;!?])(це|оце|это|ето|то)\s+(все|всё|
 let mic = null;            // { parts, cur, end, done, rec, timer, quick }
 function micUI(on, left) {
   const big = !$('bigMicWrap').classList.contains('hidden');
-  for (const b of [$('micBtn'), $('bigMic')]) { b.classList.toggle('on', on); b.textContent = on ? '⏹' : '🎤'; }
+  for (const b of [$('micBtn'), $('bigMic')]) { b.classList.toggle('on', on); b.textContent = !on ? '🎤' : mic && mic.prep ? '⏳' : '⏹'; }
   const hint = !on ? '' : mic && mic.prep ? '⏳ Секунду, не говори…' : `🎙 Говори… ${Math.ceil(left / 1000)} с. Скажи «це все» або натисни ⏹.`;
   $('shopHint').textContent = big ? '' : hint;
   $('bigMicHint').textContent = on ? hint : 'Натисни й скажи, що купити';
@@ -2934,7 +2938,10 @@ window.addEventListener('pagehide', () => { if (mic) finishMic(); });
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let iosLive = null;        // { m, text, closed } — запись, которая ещё не закрылась (m — чья диктовка, null — уже ничья)
 const pause = ms => new Promise(r => setTimeout(r, ms));
+const CUE_KEY = 'denok-mic-cue';
+const cueLoud = () => localStorage.getItem(CUE_KEY) === 'loud';
 function iosCue(word) {
+  if (!cueLoud()) word = 'так';                      // коротше слово — швидше старт
   return new Promise(res => {
     const sp = window.speechSynthesis;
     if (!sp || !window.SpeechSynthesisUtterance) return res();
@@ -2944,6 +2951,7 @@ function iosCue(word) {
       if (sp.speaking || sp.pending) sp.cancel();
       const u = new SpeechSynthesisUtterance(word);
       u.lang = 'uk-UA'; u.rate = 1.15; u.onend = end; u.onerror = end;
+      u.volume = cueLoud() ? 1 : 0.01;               // по умолчанию почти беззвучно: важно, что iPhone «проиграл» звук, а не громкость
       iosCue.u = u;                                  // держим ссылку, иначе onend может не прийти
       sp.speak(u);
       setTimeout(end, 2500);
@@ -2968,7 +2976,7 @@ async function iosListen(m, word) {
   r.lang = 'uk-UA'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
   r.onresult = e => {
     // своё «Слухаю» / «Ще» из динамика в покупки не берём
-    L.text = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join(' ').replace(/^(слухаю|ще)(?=[\s,.!?]|$)[\s,.!?]*/i, '');
+    L.text = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join(' ').replace(/^(слухаю|ще|так)(?=[\s,.!?]|$)[\s,.!?]*/i, '');
     const c = L.m;
     if (!c || c.done || !L.text) return;
     c.cur = L.text; c.anyResult = true; micHelpUI(false);
@@ -3001,6 +3009,13 @@ async function iosListen(m, word) {
   clearTimeout(m.wd);
   m.wd = setTimeout(() => { if (!m.done && !m.anyResult) micHelpUI(true); }, 10000);
 }
+
+function renderCueSeg() {
+  $('cueBox').classList.toggle('hidden', !IOS);
+  for (const b of $('cueSeg').children) b.classList.toggle('active', (b.dataset.v === 'loud') === cueLoud());
+}
+$('cueSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; localStorage.setItem(CUE_KEY, b.dataset.v); haptic(); renderCueSeg(); });
+renderCueSeg();
 
 // Не слышит: запасной путь — диктовка с клавиатуры (она работает всегда). Текст разбирается так же, как голос.
 let micHelpBox = null, kbVoice = false;
